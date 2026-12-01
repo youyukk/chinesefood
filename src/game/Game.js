@@ -1,0 +1,819 @@
+import * as THREE from 'three';
+import { World } from '../world/World.js';
+import { NavGrid } from './NavGrid.js';
+import { PlayerControls } from './Controls.js';
+import { AudioEngine } from './Audio.js';
+import { UI } from '../ui/UI.js';
+import { RECIPES, getRecipeById, catchRequirements } from '../data/recipes.js';
+import { LAYOUT, isInPond } from '../world/layout.js';
+import { clamp } from '../utils.js';
+
+const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+const POINTER_COARSE = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+
+/**
+ * 游戏总控：场景、状态机、计时、捕捞与 UI 都在这里接起来。
+ */
+export class Game {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.mobile = Boolean(POINTER_COARSE) || window.innerWidth < 820;
+    this.debug = new URLSearchParams(window.location.search).get('debug') === '1';
+    const params = new URLSearchParams(window.location.search);
+    this.autoStart = params.get('autostart') === '1';
+    this.forcedRecipeId = params.get('recipe');
+    this.state = 'loading';
+    this.cameraMode = 'cinematic';
+    this.introTime = 0;
+    this.time = 0;
+    this.lastFrame = performance.now();
+    this.currentRecipe = null;
+    this.lastRecipeId = null;
+    this.inventory = {};
+    this.caughtLog = [];
+    this.roundElapsed = 0;
+    this.roundLimit = 90;
+    this.netBusy = false;
+    this.transitioning = false;
+    this.transitionId = 0;
+    this.roundNumber = 0;
+    this.helpOpen = false;
+    this.helpReturn = null;
+    this.hintTimer = null;
+    this.unlockTimer = null;
+    this.completionTimer = null;
+    this.failTimer = null;
+    this.hover = { active: false, x: 0, y: 0, ndc: new THREE.Vector2() };
+    this.hoverAccumulator = 0;
+    this.hintAccumulator = 0;
+    this.tempForward = new THREE.Vector3();
+    this.tempTarget = new THREE.Vector3();
+
+    this.ui = new UI({
+      onStart: () => this.handleStartJourney(),
+      onBriefingClose: () => this.handleBriefingClose(),
+      onBeginRound: (recipe) => this.startRound(recipe),
+      onToggleSound: () => this.toggleSound(),
+      onHelp: (context) => this.openHelp(context),
+      onCloseHelp: () => this.closeHelp(),
+      onCatchButton: () => this.handleCatchButton(),
+      onNextRound: () => this.handleNextRound(),
+      onRetry: () => this.handleRetry(),
+      onHome: () => this.goHome(),
+    });
+    this.ui.syncSound(false);
+    this.ui.setLoadingProgress(16);
+
+    this.audio = new AudioEngine();
+
+    try {
+      this.world = new World(this.canvas, { mobile: this.mobile });
+    } catch (error) {
+      console.error('鱼塘初始化失败：', error);
+      this.ui.showFallback();
+      this.world = null;
+      return;
+    }
+
+    this.nav = new NavGrid();
+    this.controls = new PlayerControls({
+      camera: this.world.camera,
+      canvas: this.canvas,
+      nav: this.nav,
+      callbacks: {
+        onTap: (info) => this.handleTap(info),
+        onHover: (info) => {
+          this.hover.active = true;
+          this.hover.x = info.clientX;
+          this.hover.y = info.clientY;
+          this.hover.ndc.copy(info.ndc);
+        },
+        onHoverEnd: () => {
+          this.hover.active = false;
+          this.ui.hideTooltip();
+        },
+        onLookStart: () => {
+          this.hover.active = false;
+          this.ui.hideTooltip();
+          this.world.hideMoveMarker();
+        },
+        onWalkStart: () => {
+          this.ui.hideControlHint();
+        },
+        onWalkEnd: () => {
+          this.world.hideMoveMarker();
+        },
+        onWalkCancel: () => {
+          this.world.hideMoveMarker();
+        },
+        onArrive: () => {
+          this.world.hideMoveMarker();
+        },
+        onFootstep: () => this.audio.step(),
+      },
+    });
+
+    this.controls.setEnabled(false);
+    this.ui.setLoadingProgress(74);
+    this.updateCinematic(0);
+    this.bindKeys();
+    window.addEventListener('resize', () => this.handleResize());
+    this.setupDebugHandle();
+    this.startLoop();
+
+    this.boot();
+  }
+
+  setupDebugHandle() {
+    window.__XUNWEI__ = {
+      game: this,
+      get world() { return this.game.world; },
+      get controls() { return this.game.controls; },
+      get nav() { return this.game.nav; },
+    };
+  }
+
+  async boot() {
+    this.ui.setLoadingProgress(92, '正在唤醒鱼群');
+    this.state = 'landing';
+    await wait(360);
+    await this.ui.finishLoading(!this.autoStart);
+    this.ui.syncSound(false);
+    if (this.autoStart) {
+      const recipe = getRecipeById(this.forcedRecipeId) || this.pickRecipe();
+      this.startRound(recipe, { fromBoot: true });
+    }
+    window.__XUNWEI_READY__ = true;
+  }
+
+  pickRecipe(forceId = null) {
+    if (forceId) {
+      const forced = getRecipeById(forceId);
+      if (forced) return forced;
+    }
+    let pool = RECIPES.filter((recipe) => recipe.id !== this.lastRecipeId);
+    // 第一轮优先一道简单的小鲜，让第一次入塘有从容看风景的余地。
+    if (this.roundNumber === 0) {
+      const easy = pool.filter((recipe) => recipe.difficulty === 1);
+      if (easy.length) pool = easy;
+    }
+    if (!pool.length) pool = RECIPES;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  getRequirements() {
+    return this.currentRecipe ? catchRequirements(this.currentRecipe) : [];
+  }
+
+  getInventoryTotal() {
+    return Object.values(this.inventory).reduce((sum, value) => sum + value, 0);
+  }
+
+  getRemainingMap() {
+    const remaining = {};
+    for (const req of this.getRequirements()) {
+      remaining[req.species] = Math.max(0, req.count - (this.inventory[req.species] || 0));
+    }
+    return remaining;
+  }
+
+  getTotalRequired() {
+    return this.getRequirements().reduce((sum, req) => sum + req.count, 0);
+  }
+
+  getTotalCaught() {
+    return this.getRequirements().reduce(
+      (sum, req) => sum + Math.min(req.count, this.inventory[req.species] || 0),
+      0,
+    );
+  }
+
+  isRecipeComplete() {
+    return this.getRequirements().every((req) => (this.inventory[req.species] || 0) >= req.count);
+  }
+
+  async handleStartJourney() {
+    if (this.state !== 'landing' || this.transitioning) return;
+    this.startAmbience();
+    this.transitioning = true;
+    const recipe = this.pickRecipe(this.forcedRecipeId);
+    this.currentRecipe = recipe;
+    this.ui.hideLanding();
+    this.ui.showBriefing(recipe);
+    this.state = 'briefing';
+    this.transitioning = false;
+    if (this.audio.enabled) this.audio.recipeReveal();
+  }
+
+  handleBriefingClose() {
+    if (this.state !== 'briefing') return;
+    this.ui.hideBriefing();
+    this.ui.showLanding();
+    this.state = 'landing';
+  }
+
+  async startAmbience() {
+    try {
+      await this.audio.start();
+      this.ui.syncSound(this.audio.enabled);
+    } catch (error) {
+      console.warn('环境声未能开启：', error);
+      this.ui.syncSound(false);
+    }
+  }
+
+  async startRound(recipe, { fromBoot = false } = {}) {
+    if (!recipe || this.transitioning) return;
+    this.transitioning = true;
+    const token = ++this.transitionId;
+    this.clearGameTimers();
+    this.ui.clearResultTimeout();
+    this.netBusy = false;
+    this.world.fishingNet.cancel();
+    this.world.hideMoveMarker();
+    this.ui.hideTooltip();
+    this.ui.setCatchBusy(false);
+    this.world.fish.setMarkersEnabled(false);
+    this.state = 'transition';
+    if (!this.audio.started) this.startAmbience();
+
+    await this.ui.fadeCover();
+    if (token !== this.transitionId) {
+      this.transitioning = false;
+      return;
+    }
+
+    this.currentRecipe = recipe;
+    this.lastRecipeId = recipe.id;
+    this.roundNumber += 1;
+    this.inventory = {};
+    this.caughtLog = [];
+    this.roundElapsed = 0;
+    this.roundLimit = recipe.timeLimit;
+    this.helpOpen = false;
+    this.helpReturn = null;
+    this.world.fish.configureRecipe(recipe);
+    this.world.fish.resetRound();
+    const remaining = this.getRemainingMap();
+    this.world.fish.setRemaining(remaining);
+    this.world.fish.setMarkersEnabled(false);
+
+    this.ui.hideLanding();
+    this.ui.hideBriefing();
+    this.ui.hideResult();
+    this.ui.hideFail();
+    this.controls.setStart(LAYOUT.spawn.x, LAYOUT.spawn.z, 0, -0.15);
+    this.cameraMode = 'firstPerson';
+    this.controls.setEnabled(false);
+
+    const nearest = this.world.fish.findNearestNeeded(this.world.camera);
+    if (nearest) {
+      const dx = nearest.fish.root.position.x - this.controls.position.x;
+      const dz = nearest.fish.root.position.z - this.controls.position.z;
+      const horizontal = Math.max(2, Math.hypot(dx, dz));
+      const targetYaw = Math.atan2(-dx, -dz);
+      const targetPitch = -Math.atan2(LAYOUT.walkY + LAYOUT.eyeHeight - 0.02, horizontal);
+      // 不把镜头死死锁在鱼身上：保留一点湖面和远山的呼吸感，
+      // 金色涟漪仍然完整落在视野里。
+      this.controls.setLook(
+        clamp(targetYaw * 0.72, -0.52, 0.52),
+        clamp(targetPitch * 0.58, -0.34, -0.07),
+      );
+      this.world.camera.rotation.set(this.controls.pitch, this.controls.yaw, 0, 'YXZ');
+    }
+
+    this.ui.startGameHud(recipe, this.inventory);
+    this.ui.updateTimer(this.roundLimit, this.roundLimit);
+    this.ui.syncSound(this.audio.started ? this.audio.enabled : false);
+    this.ui.setTargetInfo('循着金色涟漪，寻找今日鲜味');
+    this.hintAccumulator = 99;
+    this.hoverAccumulator = 99;
+
+    await this.ui.fadeReveal();
+    if (token !== this.transitionId) {
+      this.transitioning = false;
+      return;
+    }
+
+    this.state = 'playing';
+    this.controls.setEnabled(true);
+    this.world.fish.setMarkersEnabled(true);
+    this.transitioning = false;
+    this.ui.showToast(`今日鲜味 · ${recipe.name}。金圈之内，便是所需。`, { duration: 3200 });
+    this.updateTargetHints();
+    this.hintTimer = window.setTimeout(() => this.ui.hideControlHint(), 13000);
+    if (fromBoot) window.__XUNWEI_STARTED__ = true;
+  }
+
+  async handleNextRound() {
+    if (this.state !== 'result' || this.transitioning) return;
+    this.transitioning = true;
+    const token = ++this.transitionId;
+    this.clearGameTimers();
+    this.ui.clearResultTimeout();
+    await this.ui.fadeCover(true);
+    if (token !== this.transitionId) {
+      this.transitioning = false;
+      return;
+    }
+    const recipe = this.pickRecipe();
+    this.currentRecipe = recipe;
+    this.ui.hideResult();
+    this.ui.hideHud();
+    this.world.fish.setMarkersEnabled(false);
+    this.world.fishingNet.cancel();
+    this.cameraMode = 'cinematic';
+    this.introTime = 0;
+    this.controls.setEnabled(false);
+    this.state = 'briefing';
+    this.ui.hideLanding();
+    this.ui.showBriefing(recipe);
+    this.transitioning = false;
+    if (this.audio.enabled) this.audio.recipeReveal();
+    await this.ui.fadeReveal(true);
+  }
+
+  async handleRetry() {
+    if (this.state !== 'fail' || this.transitioning) return;
+    this.state = 'landing';
+    await this.startRound(this.currentRecipe);
+  }
+
+  async goHome() {
+    if (!['result', 'fail'].includes(this.state) || this.transitioning) return;
+    this.transitioning = true;
+    const token = ++this.transitionId;
+    this.clearGameTimers();
+    this.ui.clearResultTimeout();
+    this.ui.hideTooltip();
+    this.world.hideMoveMarker();
+    await this.ui.fadeCover(true);
+    if (token !== this.transitionId) {
+      this.transitioning = false;
+      return;
+    }
+    this.state = 'landing';
+    this.cameraMode = 'cinematic';
+    this.introTime = 0;
+    this.controls.setEnabled(false);
+    this.world.fish.setMarkersEnabled(false);
+    this.world.fishingNet.cancel();
+    this.ui.hideResult();
+    this.ui.hideFail();
+    this.ui.hideBriefing();
+    this.ui.hideHud();
+    this.ui.showLanding();
+    this.transitioning = false;
+    await this.ui.fadeReveal(true);
+  }
+
+  handleResize() {
+    if (this.world) this.world.resize();
+  }
+
+  bindKeys() {
+    this.onKeyDown = (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = event.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+      if (event.code === 'Escape') {
+        if (this.helpReturn === 'landing') {
+          this.closeHelp();
+          event.preventDefault();
+        } else if (this.helpReturn === 'playing') {
+          this.closeHelp();
+          event.preventDefault();
+        } else if (this.state === 'playing') {
+          this.openHelp('game');
+          event.preventDefault();
+        } else if (this.state === 'briefing') {
+          this.handleBriefingClose();
+          event.preventDefault();
+        }
+        return;
+      }
+
+      if (event.code === 'Space' && this.state === 'playing') {
+        event.preventDefault();
+        this.handleCatchButton();
+        return;
+      }
+
+      if (event.key === 'h' || event.key === 'H') {
+        if (this.helpReturn === 'playing' || this.helpReturn === 'landing') this.closeHelp();
+        else if (this.state === 'playing') this.openHelp('game');
+        else if (this.state === 'landing') this.openHelp('landing');
+        return;
+      }
+
+      if (event.key === 'm' || event.key === 'M') {
+        this.toggleSound();
+      }
+    };
+    window.addEventListener('keydown', this.onKeyDown);
+  }
+
+  async toggleSound() {
+    try {
+      if (!this.audio.started) {
+        await this.audio.start();
+        this.audio.enabled = true;
+        this.audio.applyMute();
+      } else {
+        await this.audio.toggle();
+      }
+      this.ui.syncSound(this.audio.enabled);
+    } catch (error) {
+      console.warn(error);
+      this.ui.syncSound(false);
+    }
+  }
+
+  openHelp(context = 'game') {
+    if (this.helpOpen) return;
+    if (context === 'landing') {
+      if (this.state !== 'landing') return;
+      this.helpOpen = true;
+      this.helpReturn = 'landing';
+      this.ui.showHelp();
+      return;
+    }
+    if (this.state !== 'playing' || this.netBusy) return;
+    this.helpOpen = true;
+    this.helpReturn = 'playing';
+    this.state = 'help';
+    this.controls.setEnabled(false);
+    this.world.hideMoveMarker();
+    this.ui.hideTooltip();
+    this.ui.showHelp();
+  }
+
+  closeHelp() {
+    if (!this.helpOpen) return;
+    this.helpOpen = false;
+    this.ui.hideHelp();
+    if (this.helpReturn === 'playing' && this.state === 'help') {
+      this.state = 'playing';
+      this.controls.setEnabled(true);
+    }
+    this.helpReturn = null;
+    this.hintAccumulator = 99;
+  }
+
+  handleTap({ ndc, clientX, clientY, pointerType }) {
+    if (this.state !== 'playing' || this.netBusy) return;
+    this.hover.x = clientX;
+    this.hover.y = clientY;
+    this.hover.ndc.copy(ndc);
+    const fish = this.world.fish.findFishAtScreen(
+      this.world.camera,
+      ndc,
+      window.innerWidth,
+      window.innerHeight,
+      { mobile: pointerType === 'touch' || this.mobile },
+    );
+    if (fish) {
+      this.handleFishTap(fish);
+      return;
+    }
+
+    const point = this.controls.pickGround(ndc);
+    if (!point) return;
+    const walkable = this.nav.isWalkable(point.x, point.z);
+    if (!walkable) {
+      if (isInPond(point.x, point.z, 2.2)) {
+        this.ui.showToast('水面不能落脚，沿栈桥或岸边走。', { type: 'error' });
+        this.world.ambient.ripples.spawn(point.x, point.z, { color: '#d5e0d4', scale: 0.8, opacity: 0.32, life: 1.2 });
+      } else {
+        this.ui.showToast('那里太远了，先沿塘边走走。', { type: 'error' });
+      }
+      return;
+    }
+    const result = this.controls.moveTo(point);
+    if (result.ok) {
+      this.ui.hideTooltip();
+      if (!result.same) this.audio.ui();
+    } else {
+      this.ui.showToast('这一段路走不过去，换个落点试试。', { type: 'error' });
+    }
+  }
+
+  handleFishTap(fish) {
+    const distance = this.world.camera.position.distanceTo(fish.root.position);
+    const targetSpecies = this.world.fish.targetSpecies.has(fish.species.id);
+    if (!this.world.fish.isNeeded(fish)) {
+      const message = targetSpecies
+        ? `今日的${fish.species.name}已经备够了，留些给明日吧。`
+        : `今日菜单用不上${fish.species.name}，且放它回水里。`;
+      this.ui.showToast(message, { duration: 2200 });
+      this.audio.ui();
+      return;
+    }
+    if (distance > LAYOUT.netRange) {
+      this.ui.showToast(`网长莫及，再沿栈桥靠近 ${Math.max(1, Math.ceil(distance - LAYOUT.netRange))} 米。`, { type: 'error' });
+      this.ui.setTargetInfo(`太远了 · 还差 ${Math.max(1, Math.ceil(distance - LAYOUT.netRange))} 米`, { error: true });
+      this.world.ambient.ripples.spawn(fish.root.position.x, fish.root.position.z, {
+        color: '#e3d6ae',
+        scale: 0.6,
+        opacity: 0.22,
+        life: 1.1,
+      });
+      return;
+    }
+    this.beginCatch(fish);
+  }
+
+  handleCatchButton() {
+    if (this.state !== 'playing' || this.netBusy) return;
+    const target = this.world.fish.findTargetInView(this.world.camera, LAYOUT.netRange);
+    if (target) {
+      this.beginCatch(target);
+      return;
+    }
+    const nearest = this.world.fish.findNearestNeeded(this.world.camera);
+    if (nearest && nearest.distance > LAYOUT.netRange) {
+      this.ui.showToast(`最近的${nearest.fish.species.name}还在 ${nearest.distance.toFixed(1)} 米外，跟着金圈再近些。`, { type: 'error' });
+    } else {
+      this.ui.showToast('金色涟漪是鱼群的位置，转动视角对准它再撒网。', { type: 'error' });
+    }
+    this.ui.setTargetInfo('此处无网可落 · 先靠近金圈', { error: true });
+    this.audio.ui();
+  }
+
+  beginCatch(fish) {
+    if (this.state !== 'playing' || this.netBusy) return;
+    this.netBusy = true;
+    this.controls.stop();
+    this.controls.setEnabled(false);
+    this.world.hideMoveMarker();
+    this.ui.hideTooltip();
+    this.ui.setCatchBusy(true, `撒网 · ${fish.species.name}`);
+    const started = this.world.fishingNet.play(() => this.resolveCatch(fish));
+    this.audio.cast();
+    if (!started) {
+      this.netBusy = false;
+      this.controls.setEnabled(true);
+      this.ui.setCatchBusy(false);
+    }
+  }
+
+  resolveCatch(fish) {
+    if (this.state !== 'playing' || !this.world.fish.isNeeded(fish)) {
+      this.endCatchLock();
+      return;
+    }
+    const started = this.world.fish.startCatch(fish);
+    if (!started) {
+      this.endCatchLock();
+      return;
+    }
+
+    const species = fish.species;
+    this.inventory[species.id] = (this.inventory[species.id] || 0) + 1;
+    this.caughtLog.push(species.id);
+    this.world.fish.setRemaining(this.getRemainingMap());
+    this.ui.inventory = { ...this.inventory };
+    this.ui.refreshInventory(false);
+    this.ui.flashIngredient(species.id);
+    this.ui.showCatchFeed(species);
+    const onScreen = this.controls.projectToScreen(fish.root.position);
+    this.ui.showCatchBurst(species, onScreen.x, onScreen.y);
+    this.world.ambient.ripples.spawn(fish.root.position.x, fish.root.position.z, {
+      color: '#f0d596',
+      scale: 1.8,
+      opacity: 0.7,
+      life: 1.5,
+    });
+    this.world.ambient.ripples.spawn(fish.root.position.x, fish.root.position.z, {
+      color: '#e8e2c4',
+      scale: 1.0,
+      opacity: 0.5,
+      life: 1.8,
+      delay: 0.16,
+    });
+    this.world.ambient.splash.burst(fish.root.position.x, fish.root.position.z, 26, new THREE.Color('#d9eee6'), 1);
+    this.audio.splash(1);
+    window.setTimeout(() => this.audio.catchSound(), 90);
+
+    if (this.isRecipeComplete()) {
+      this.completeRound();
+    } else {
+      this.unlockTimer = window.setTimeout(() => {
+        if (this.state === 'playing') this.endCatchLock();
+      }, 1030);
+    }
+  }
+
+  endCatchLock() {
+    this.netBusy = false;
+    this.ui.setCatchBusy(false);
+    if (this.state === 'playing') {
+      this.controls.setEnabled(true);
+      this.hintAccumulator = 99;
+      this.hoverAccumulator = 99;
+    }
+  }
+
+  completeRound() {
+    if (this.state !== 'playing') return;
+    this.state = 'completing';
+    this.netBusy = false;
+    this.controls.setEnabled(false);
+    this.world.fish.setMarkersEnabled(false);
+    this.ui.hideTooltip();
+    this.ui.setCatchBusy(false);
+    this.ui.setTargetInfo('鲜材已齐 · 可往灶房', { ready: true });
+    this.ui.showCompletionWhisper('鲜材已齐 · 可往灶房');
+    window.clearTimeout(this.unlockTimer);
+    const completedElapsed = this.roundElapsed;
+    const ratio = (this.roundLimit - completedElapsed) / this.roundLimit;
+    const grade = ratio >= 0.5 ? '上品' : ratio >= 0.25 ? '鲜美' : '及时';
+    this.completionTimer = window.setTimeout(() => {
+      if (this.state !== 'completing') return;
+      this.state = 'result';
+      this.ui.showResult({
+        recipe: this.currentRecipe,
+        elapsed: completedElapsed,
+        inventory: this.inventory,
+        grade,
+      });
+      this.audio.success();
+    }, 1450);
+  }
+
+  failRound() {
+    if (this.state !== 'playing') return;
+    this.state = 'fail';
+    this.roundElapsed = this.roundLimit;
+    this.ui.updateTimer(0, this.roundLimit);
+    this.netBusy = false;
+    this.controls.setEnabled(false);
+    this.world.fish.setMarkersEnabled(false);
+    this.world.fishingNet.cancel();
+    this.world.hideMoveMarker();
+    this.ui.hideTooltip();
+    this.ui.setCatchBusy(false);
+    this.ui.setTargetInfo('暮色漫上来了 · 时辰已到', { error: true });
+    this.audio.fail();
+    window.clearTimeout(this.unlockTimer);
+    window.clearTimeout(this.completionTimer);
+    const total = this.getTotalRequired();
+    const progress = this.getTotalCaught();
+    this.failTimer = window.setTimeout(() => {
+      if (this.state !== 'fail') return;
+      this.ui.showFail({
+        recipe: this.currentRecipe,
+        elapsed: this.roundLimit,
+        progress,
+        total,
+      });
+    }, 520);
+  }
+
+  clearGameTimers() {
+    window.clearTimeout(this.hintTimer);
+    window.clearTimeout(this.unlockTimer);
+    window.clearTimeout(this.completionTimer);
+    window.clearTimeout(this.failTimer);
+    this.hintTimer = null;
+    this.unlockTimer = null;
+    this.completionTimer = null;
+    this.failTimer = null;
+  }
+
+  updateCinematic(dt) {
+    this.introTime += dt;
+    const t = this.introTime;
+    const camera = this.world.camera;
+    camera.position.set(
+      -7.2 + Math.sin(t * 0.065) * 1.15,
+      3.55 + Math.sin(t * 0.11) * 0.09,
+      31.0 + Math.sin(t * 0.045) * 0.7,
+    );
+    this.tempTarget.set(
+      1.2 + Math.sin(t * 0.038) * 1.0,
+      1.0,
+      -17,
+    );
+    camera.lookAt(this.tempTarget);
+  }
+
+  startLoop() {
+    this.loop = () => {
+      this.frameId = requestAnimationFrame(this.loop);
+      if (!this.world) return;
+      const now = performance.now();
+      const dt = clamp((now - this.lastFrame) / 1000, 0, 0.05);
+      this.lastFrame = now;
+      this.time += dt;
+      this.update(dt, this.time);
+      this.world.render();
+    };
+    this.frameId = requestAnimationFrame(this.loop);
+  }
+
+  update(dt, time) {
+    const world = this.world;
+    if (this.cameraMode === 'cinematic') {
+      this.updateCinematic(dt);
+    } else if (['playing', 'help', 'transition', 'completing'].includes(this.state)) {
+      this.controls.update(dt, time);
+    }
+
+    if (this.state === 'playing' && !document.hidden) {
+      this.roundElapsed += dt;
+      this.ui.updateTimer(this.roundLimit - this.roundElapsed, this.roundLimit);
+      if (this.roundElapsed >= this.roundLimit) {
+        this.failRound();
+      }
+    }
+
+    // 撒网动作本身要继续，即使最后一尾鱼让游戏进入了结算前摇。
+    world.fishingNet.update(dt);
+    const anchor = this.cameraMode === 'firstPerson' ? this.controls.position : world.camera.position;
+    world.update(dt, world.camera, anchor);
+    world.fish.update(dt, time, world.camera);
+
+    if (this.state === 'playing') {
+      this.hintAccumulator += dt;
+      if (this.hintAccumulator > 0.12) {
+        this.hintAccumulator = 0;
+        this.updateTargetHints();
+      }
+      this.hoverAccumulator += dt;
+      if (this.hoverAccumulator > 0.07) {
+        this.hoverAccumulator = 0;
+        this.updateHover();
+      }
+    } else {
+      this.ui.hideTooltip();
+    }
+
+    if (this.state === 'playing' && this.roundElapsed >= this.roundLimit) {
+      this.ui.updateTimer(0, this.roundLimit);
+    }
+  }
+
+  updateTargetHints() {
+    if (this.state !== 'playing' || this.netBusy) return;
+    const target = this.world.fish.findTargetInView(this.world.camera, LAYOUT.netRange);
+    if (target) {
+      const distance = this.world.camera.position.distanceTo(target.root.position);
+      this.ui.setTargetInfo(`${target.species.name} · ${distance.toFixed(1)}m · 可撒网`, { ready: true });
+      return;
+    }
+    const nearest = this.world.fish.findNearestNeeded(this.world.camera);
+    if (nearest) {
+      const distance = nearest.distance;
+      if (distance <= LAYOUT.netRange) {
+        this.ui.setTargetInfo(`金圈已在网边 · 对准${nearest.fish.species.name}再撒网`, { ready: false });
+      } else {
+        this.ui.setTargetInfo(`循着金圈 · ${nearest.fish.species.name} 最近 ${distance.toFixed(0)}m`, { ready: false });
+      }
+    } else {
+      this.ui.setTargetInfo('环顾水面，寻找今日鲜味', { ready: false });
+    }
+  }
+
+  updateHover() {
+    if (this.mobile || !this.hover.active || this.netBusy || this.state !== 'playing') {
+      this.ui.hideTooltip();
+      return;
+    }
+    if (this.controls.pointerDown || this.controls.moving) {
+      this.ui.hideTooltip();
+      return;
+    }
+    const fish = this.world.fish.findFishAtScreen(
+      this.world.camera,
+      this.hover.ndc,
+      window.innerWidth,
+      window.innerHeight,
+      { mobile: false },
+    );
+    if (!fish) {
+      this.ui.hideTooltip();
+      return;
+    }
+    const distance = this.world.camera.position.distanceTo(fish.root.position);
+    let status = 'other';
+    if (this.world.fish.isNeeded(fish)) {
+      status = distance <= LAYOUT.netRange ? 'ready' : 'far';
+    } else if (this.world.fish.targetSpecies.has(fish.species.id)) {
+      status = 'done';
+    }
+    this.ui.showTooltip(fish, distance, this.hover.x, this.hover.y, status);
+  }
+
+  destroy() {
+    cancelAnimationFrame(this.frameId);
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.clearTimeout(this.hintTimer);
+    window.clearTimeout(this.unlockTimer);
+    window.clearTimeout(this.completionTimer);
+    window.clearTimeout(this.failTimer);
+    this.controls?.destroy();
+    this.world?.renderer?.dispose();
+  }
+}

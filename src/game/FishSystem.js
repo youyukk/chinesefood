@@ -1,0 +1,564 @@
+import * as THREE from 'three';
+import { SPECIES } from '../data/species.js';
+import { createCreature } from '../world/creatures.js';
+import { bedHeightAt } from '../world/Terrain.js';
+import { LAYOUT } from '../world/layout.js';
+import { PI2, clamp, dampAngle } from '../utils.js';
+
+// 让每一种水产都至少有一群住在栈桥附近，
+// 又不会永久躲到木栈桥正下方看不见。
+const SPAWNS = {
+  bass: [
+    { x: 2.0, z: 4.0, rx: 1.8, rz: 1.2, speed: 0.2, phase: 0.4, depth: -1.1 },
+    { x: -13.8, z: 4.5, rx: 2.0, rz: 1.4, speed: 0.16, phase: 2.2, depth: -1.24 },
+    { x: 7.2, z: -9.5, rx: 1.5, rz: 1.4, speed: 0.22, phase: 4.5, depth: -1.33 },
+  ],
+  crucian: [
+    { x: -2.2, z: 4.5, rx: 1.8, rz: 1.2, speed: 0.19, phase: 1.4, depth: -0.95 },
+    { x: -6.9, z: 15.2, rx: 2.0, rz: 1.4, speed: 0.15, phase: 3.8, depth: -1.03 },
+    { x: 18.0, z: -6.5, rx: 2.0, rz: 2.0, speed: 0.13, phase: 5.2, depth: -1.12 },
+  ],
+  bighead: [
+    { x: 0.5, z: -1.5, rx: 1.8, rz: 1.4, speed: 0.08, phase: 2.7, depth: -1.38 },
+    { x: -4.8, z: -9.4, rx: 1.7, rz: 1.2, speed: 0.1, phase: 0.8, depth: -1.72 },
+  ],
+  shrimp: [
+    { x: 3.0, z: 3.8, rx: 1.1, rz: 0.8, speed: 0.38, phase: 0.2, depth: -0.9 },
+    { x: -11.0, z: 7.3, rx: 1.6, rz: 1.2, speed: 0.36, phase: 1.7, depth: -0.98 },
+    { x: 15.8, z: 4.8, rx: 1.6, rz: 1.2, speed: 0.42, phase: 3.3, depth: -1.03 },
+    { x: -7.0, z: -7.4, rx: 1.4, rz: 1.0, speed: 0.33, phase: 4.9, depth: -0.96 },
+  ],
+  crab: [
+    { x: -3.0, z: 2.7, rx: 1.1, rz: 0.85, speed: 0.1, phase: 1.0, depth: -1.62 },
+    { x: 11.5, z: -5.0, rx: 1.4, rz: 1.0, speed: 0.08, phase: 2.5, depth: -1.8 },
+    { x: -16.8, z: 5.2, rx: 1.4, rz: 0.9, speed: 0.09, phase: 4.1, depth: -1.74 },
+    { x: 6.5, z: -10.5, rx: 1.1, rz: 0.8, speed: 0.11, phase: 5.7, depth: -1.82 },
+  ],
+  squid: [
+    { x: -0.5, z: 2.0, rx: 1.5, rz: 1.0, speed: 0.18, phase: 0.6, depth: -1.08 },
+    { x: -13.0, z: -6.2, rx: 1.6, rz: 1.1, speed: 0.14, phase: 2.9, depth: -1.22 },
+    { x: 16.5, z: 8.4, rx: 1.2, rz: 1.0, speed: 0.21, phase: 4.4, depth: -1.33 },
+  ],
+  scallop: [
+    { x: 1.2, z: 5.8, rx: 0, rz: 0, speed: 0, phase: 0.4, depth: -1.9 },
+    { x: -6.2, z: 10.2, rx: 0, rz: 0, speed: 0, phase: 1.8, depth: -1.9 },
+    { x: 14.5, z: 5.0, rx: 0, rz: 0, speed: 0, phase: 3.1, depth: -1.9 },
+    { x: -14.5, z: -5.5, rx: 0, rz: 0, speed: 0, phase: 4.7, depth: -1.9 },
+  ],
+  clam: [
+    { x: 2.8, z: 5.2, rx: 0, rz: 0, speed: 0, phase: 0.3, depth: -1.95 },
+    { x: -5.3, z: 12.1, rx: 0, rz: 0, speed: 0, phase: 1.1, depth: -1.95 },
+    { x: 6.1, z: 8.9, rx: 0, rz: 0, speed: 0, phase: 2.0, depth: -1.95 },
+    { x: -13.8, z: 6.4, rx: 0, rz: 0, speed: 0, phase: 2.8, depth: -1.95 },
+    { x: 13.5, z: 5.2, rx: 0, rz: 0, speed: 0, phase: 3.5, depth: -1.95 },
+    { x: 5.3, z: -8.2, rx: 0, rz: 0, speed: 0, phase: 4.4, depth: -1.95 },
+    { x: -8.4, z: -5.8, rx: 0, rz: 0, speed: 0, phase: 5.1, depth: -1.95 },
+    { x: 15.4, z: 3.5, rx: 0, rz: 0, speed: 0, phase: 5.8, depth: -1.95 },
+  ],
+  mantis: [
+    { x: 3.6, z: 2.4, rx: 1.1, rz: 0.85, speed: 0.16, phase: 0.7, depth: -1.25 },
+    { x: -8.4, z: 10.9, rx: 1.4, rz: 1.0, speed: 0.13, phase: 2.2, depth: -1.4 },
+    { x: 18.5, z: -5.0, rx: 1.2, rz: 0.9, speed: 0.12, phase: 3.8, depth: -1.48 },
+    { x: 2.6, z: -4.4, rx: 1.4, rz: 1.0, speed: 0.14, phase: 5.3, depth: -1.42 },
+  ],
+};
+
+const MAX_MARKERS = 28;
+
+function getSpawnRootY(species, x, z) {
+  if (species.kind === 'shell') return bedHeightAt(x, z) + 0.04;
+  return species.depth;
+}
+
+export class FishSystem {
+  constructor(scene) {
+    this.scene = scene;
+    this.group = new THREE.Group();
+    this.group.name = 'pond-creatures';
+    this.scene.add(this.group);
+    this.fish = [];
+    this.elapsed = 0;
+    this.targetSpecies = new Set();
+    this.remaining = new Map();
+    this.markersEnabled = false;
+    this.catchCallback = null;
+    this.spawnAll();
+    this.createMarkers();
+  }
+
+  spawnAll() {
+    for (const species of Object.values(SPECIES)) {
+      const entries = SPAWNS[species.id] || [];
+      entries.forEach((entry, index) => {
+        const root = createCreature(species);
+        root.name = `${species.id}-${index}`;
+        const initialY = getSpawnRootY(species, entry.x, entry.z);
+        const scale = species.kind === 'fish'
+          ? 0.9 + (index % 3) * 0.06
+          : species.kind === 'shell'
+            ? 1.05 + (index % 2) * 0.14
+            : 0.92 + (index % 3) * 0.055;
+        root.scale.setScalar(scale);
+        const rotationY = (index * 2.11 + entry.phase) % PI2;
+        root.position.set(entry.x, initialY, entry.z);
+        root.rotation.y = rotationY;
+        this.group.add(root);
+        const fish = {
+          id: `${species.id}-${index}`,
+          species,
+          root,
+          entry,
+          baseScale: scale,
+          initial: {
+            x: entry.x,
+            z: entry.z,
+            y: initialY,
+            rotationY,
+          },
+          lastX: entry.x,
+          lastZ: entry.z,
+          heading: rotationY,
+          caught: false,
+          catching: false,
+          catchAge: 0,
+          catchStartY: initialY,
+          seed: entry.phase + index * 0.77,
+          baseDepth: initialY,
+          wakePhase: Math.random() * PI2,
+        };
+        root.userData.fish = fish;
+        this.fish.push(fish);
+        if (species.kind === 'shell') {
+          // 贝类稍稍歪着卧在沙里，朝向更自然。
+          root.rotation.z = (index % 2 ? 1 : -1) * 0.05;
+        }
+      });
+    }
+  }
+
+  createMarkers() {
+    const ringCanvas = document.createElement('canvas');
+    ringCanvas.width = 256;
+    ringCanvas.height = 256;
+    const rc = ringCanvas.getContext('2d');
+    rc.clearRect(0, 0, 256, 256);
+    const halo = rc.createRadialGradient(128, 128, 44, 128, 128, 124);
+    halo.addColorStop(0, 'rgba(255,211,127,.04)');
+    halo.addColorStop(0.58, 'rgba(255,211,127,.11)');
+    halo.addColorStop(0.82, 'rgba(255,202,110,.2)');
+    halo.addColorStop(1, 'rgba(255,202,110,0)');
+    rc.fillStyle = halo;
+    rc.fillRect(0, 0, 256, 256);
+    rc.save();
+    rc.translate(128, 128);
+    // 外圈暗边让金圈在浅色水面上也清晰
+    rc.strokeStyle = 'rgba(36,42,30,.7)';
+    rc.lineWidth = 13;
+    rc.beginPath();
+    rc.arc(0, 0, 89, 0, Math.PI * 2);
+    rc.stroke();
+    rc.strokeStyle = '#f4cf7c';
+    rc.lineWidth = 7;
+    rc.beginPath();
+    rc.arc(0, 0, 89, 0, Math.PI * 2);
+    rc.stroke();
+    rc.strokeStyle = 'rgba(255,243,199,.75)';
+    rc.lineWidth = 1.6;
+    rc.beginPath();
+    rc.arc(0, 0, 96, 0, Math.PI * 2);
+    rc.stroke();
+    rc.fillStyle = '#f7d487';
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      rc.save();
+      rc.rotate(a);
+      rc.beginPath();
+      rc.moveTo(0, -108);
+      rc.lineTo(7, -95);
+      rc.lineTo(-7, -95);
+      rc.closePath();
+      rc.fill();
+      rc.restore();
+    }
+    rc.strokeStyle = 'rgba(36,42,30,.6)';
+    rc.lineWidth = 4;
+    rc.beginPath();
+    rc.arc(0, 0, 34, 0, Math.PI * 2);
+    rc.stroke();
+    rc.strokeStyle = '#f3ce7d';
+    rc.lineWidth = 2.5;
+    rc.beginPath();
+    rc.arc(0, 0, 34, 0, Math.PI * 2);
+    rc.stroke();
+    rc.fillStyle = 'rgba(248,218,151,.9)';
+    rc.beginPath();
+    rc.arc(0, 0, 5, 0, Math.PI * 2);
+    rc.fill();
+    rc.restore();
+    const ringTexture = new THREE.CanvasTexture(ringCanvas);
+    ringTexture.colorSpace = THREE.SRGBColorSpace;
+    ringTexture.anisotropy = 4;
+    const ringGeo = new THREE.PlaneGeometry(2.5, 2.5);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      map: ringTexture,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    this.markerRings = new THREE.InstancedMesh(ringGeo, ringMat, MAX_MARKERS);
+    this.markerRings.count = 0;
+    this.markerRings.frustumCulled = false;
+    this.markerRings.renderOrder = 6;
+    this.group.add(this.markerRings);
+
+    const positions = new Float32Array(MAX_MARKERS * 3);
+    positions.fill(-999);
+    const glintGeo = new THREE.BufferGeometry();
+    glintGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const diamond = document.createElement('canvas');
+    diamond.width = 128;
+    diamond.height = 128;
+    const dctx = diamond.getContext('2d');
+    dctx.clearRect(0, 0, 128, 128);
+    const glow = dctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    glow.addColorStop(0, 'rgba(255,236,184,.55)');
+    glow.addColorStop(0.7, 'rgba(255,214,130,.08)');
+    glow.addColorStop(1, 'rgba(255,214,130,0)');
+    dctx.fillStyle = glow;
+    dctx.fillRect(0, 0, 128, 128);
+    dctx.beginPath();
+    dctx.moveTo(64, 17);
+    dctx.lineTo(91, 63);
+    dctx.lineTo(64, 109);
+    dctx.lineTo(37, 63);
+    dctx.closePath();
+    const diamondFill = dctx.createLinearGradient(40, 20, 86, 108);
+    diamondFill.addColorStop(0, '#fff4ce');
+    diamondFill.addColorStop(0.45, '#f5d38b');
+    diamondFill.addColorStop(1, '#c6974b');
+    dctx.fillStyle = diamondFill;
+    dctx.fill();
+    dctx.strokeStyle = 'rgba(70,49,24,.65)';
+    dctx.lineWidth = 2.5;
+    dctx.stroke();
+    dctx.beginPath();
+    dctx.moveTo(64, 30);
+    dctx.lineTo(64, 93);
+    dctx.strokeStyle = 'rgba(255,251,229,.55)';
+    dctx.lineWidth = 1.4;
+    dctx.stroke();
+    const diamondTexture = new THREE.CanvasTexture(diamond);
+    diamondTexture.colorSpace = THREE.SRGBColorSpace;
+    const glintMat = new THREE.PointsMaterial({
+      map: diamondTexture,
+      color: '#fff5d9',
+      size: 0.72,
+      transparent: true,
+      opacity: 0.96,
+      depthWrite: false,
+      alphaTest: 0.04,
+      sizeAttenuation: true,
+      blending: THREE.NormalBlending,
+      toneMapped: false,
+    });
+    this.markerGlints = new THREE.Points(glintGeo, glintMat);
+    this.markerGlints.frustumCulled = false;
+    this.markerGlints.renderOrder = 7;
+    this.markerGlints.geometry.setDrawRange(0, 0);
+    this.group.add(this.markerGlints);
+
+    this.markerDummy = new THREE.Object3D();
+    this.markerPositions = positions;
+  }
+
+  setCatchCallback(callback) {
+    this.catchCallback = callback;
+  }
+
+  configureRecipe(recipe) {
+    this.targetSpecies.clear();
+    for (const ingredient of recipe.ingredients) {
+      if (ingredient.source === 'pond') this.targetSpecies.add(ingredient.species);
+    }
+    this.remaining.clear();
+    this.setMarkersEnabled(false);
+  }
+
+  setRemaining(remaining) {
+    this.remaining.clear();
+    Object.entries(remaining).forEach(([species, count]) => {
+      this.remaining.set(species, Math.max(0, count));
+    });
+  }
+
+  setMarkersEnabled(enabled) {
+    this.markersEnabled = enabled;
+    if (!enabled) {
+      this.markerRings.count = 0;
+      this.markerGlints.geometry.setDrawRange(0, 0);
+    }
+  }
+
+  resetRound() {
+    this.elapsed = 0;
+    this.fish.forEach((fish) => {
+      fish.caught = false;
+      fish.catching = false;
+      fish.catchAge = 0;
+      fish.root.visible = true;
+      fish.root.scale.setScalar(fish.baseScale);
+      fish.root.position.set(fish.initial.x, fish.initial.y, fish.initial.z);
+      fish.root.rotation.set(0, fish.initial.rotationY, fish.species.kind === 'shell' ? 0.05 : 0);
+      fish.lastX = fish.initial.x;
+      fish.lastZ = fish.initial.z;
+      fish.heading = fish.initial.rotationY;
+      fish.baseDepth = fish.initial.y;
+    });
+    this.markerRings.count = 0;
+    this.markerGlints.geometry.setDrawRange(0, 0);
+  }
+
+  isNeeded(fish) {
+    if (!this.targetSpecies.has(fish.species.id)) return false;
+    const remaining = this.remaining.has(fish.species.id) ? this.remaining.get(fish.species.id) : 1;
+    return remaining > 0;
+  }
+
+  isCatchable(fish) {
+    return fish && !fish.caught && !fish.catching && this.isNeeded(fish);
+  }
+
+  startCatch(fish) {
+    if (!this.isCatchable(fish)) return false;
+    fish.catching = true;
+    fish.catchAge = 0;
+    fish.catchStartY = fish.root.position.y;
+    if (this.catchCallback) this.catchCallback(fish, fish.species);
+    return true;
+  }
+
+  finishCatch(fish) {
+    fish.catching = false;
+    fish.caught = true;
+    fish.root.visible = false;
+  }
+
+  getCameraDistance(fish, camera) {
+    return camera.position.distanceTo(fish.root.position);
+  }
+
+  /**
+   * 按屏幕投影查找鼠标/手指附近的鱼，鱼本身与其水面标记都可以点中。
+   */
+  findFishAtScreen(camera, ndc, width, height, { mobile = false, includeNonTarget = true } = {}) {
+    let best = null;
+    let bestDistance = Infinity;
+    const point = new THREE.Vector3();
+    for (const fish of this.fish) {
+      if (fish.caught || fish.catching) continue;
+      if (!includeNonTarget && !this.isNeeded(fish)) continue;
+      const sx = fish.root.position.x;
+      const sz = fish.root.position.z;
+      point.set(sx, fish.root.position.y, sz).project(camera);
+      if (point.z < -1 || point.z > 1) continue;
+      const px = (point.x * 0.5 + 0.5) * width;
+      const py = (-point.y * 0.5 + 0.5) * height;
+      // 水面标记比水下鱼体更容易点中，取两者中离手指更近的投影。
+      point.set(sx, 0.04, sz).project(camera);
+      const surfaceX = (point.x * 0.5 + 0.5) * width;
+      const surfaceY = (-point.y * 0.5 + 0.5) * height;
+      const threshold = mobile
+        ? (fish.species.kind === 'shell' ? 74 : 62)
+        : (fish.species.kind === 'shell' ? 52 : 42) + fish.species.length * 4;
+      const directDist = Math.hypot(px - (ndc.x * 0.5 + 0.5) * width, py - (-ndc.y * 0.5 + 0.5) * height);
+      const surfaceDist = Math.hypot(surfaceX - (ndc.x * 0.5 + 0.5) * width, surfaceY - (-ndc.y * 0.5 + 0.5) * height);
+      const screenDist = Math.min(directDist, surfaceDist);
+      const cameraDist = camera.position.distanceTo(fish.root.position);
+      if (cameraDist > 35) continue;
+      let allowedRadius = threshold;
+      if (this.isNeeded(fish)) {
+        // 金色水纹本身就是一个巨大的可见命中区域，点到圈内即可。
+        const markerScale = fish.species.kind === 'shell' ? 0.7 : 0.78 + fish.species.length * 0.12;
+        const markerWorldRadius = 1.24 * markerScale;
+        const fovRad = (camera.fov * Math.PI) / 180;
+        const pxPerMeter = height / (2 * Math.tan(fovRad / 2) * Math.max(1, cameraDist));
+        allowedRadius = Math.max(threshold, markerWorldRadius * pxPerMeter * 0.9);
+      }
+      if (screenDist > allowedRadius) continue;
+      const score = screenDist + (cameraDist > 20 ? 20 : 0);
+      if (score < bestDistance) {
+        bestDistance = score;
+        best = fish;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * 找出视野正前方、捕捞范围内最合适的目标，供「撒网」大按钮和提示使用。
+   */
+  findTargetInView(camera, range = LAYOUT.netRange) {
+    const forward = new THREE.Vector3();
+    camera.getWorldDirection(forward);
+    let best = null;
+    let bestScore = Infinity;
+    const camDir = new THREE.Vector3();
+    const projected = new THREE.Vector3();
+    for (const fish of this.fish) {
+      if (!this.isCatchable(fish)) continue;
+      camDir.copy(fish.root.position).sub(camera.position);
+      const dist = camDir.length();
+      if (dist > range) continue;
+      camDir.normalize();
+      const dot = forward.dot(camDir);
+      if (dot < 0.2) continue;
+      projected.copy(fish.root.position).project(camera);
+      if (projected.z < -1 || projected.z > 1) continue;
+      const centerDist = Math.hypot(projected.x, projected.y);
+      const score = centerDist * 9 + dist * 0.08;
+      if (score < bestScore) {
+        bestScore = score;
+        best = fish;
+      }
+    }
+    return best;
+  }
+
+  findNearestNeeded(camera) {
+    let best = null;
+    let bestDistance = Infinity;
+    for (const fish of this.fish) {
+      if (!this.isCatchable(fish)) continue;
+      const dist = camera.position.distanceTo(fish.root.position);
+      if (dist < bestDistance) {
+        bestDistance = dist;
+        best = fish;
+      }
+    }
+    return best ? { fish: best, distance: bestDistance } : null;
+  }
+
+  getActiveTargets(camera) {
+    if (!this.markersEnabled) return [];
+    const grouped = new Map();
+    for (const fish of this.fish) {
+      if (!this.isCatchable(fish)) continue;
+      if (!grouped.has(fish.species.id)) grouped.set(fish.species.id, []);
+      grouped.get(fish.species.id).push(fish);
+    }
+    const active = [];
+    for (const [species, group] of grouped) {
+      const remaining = Math.max(1, this.remaining.get(species) || 0);
+      group.sort((a, b) => {
+        if (!camera) return 0;
+        return camera.position.distanceToSquared(a.root.position) - camera.position.distanceToSquared(b.root.position);
+      });
+      active.push(...group.slice(0, remaining));
+    }
+    return active.slice(0, MAX_MARKERS);
+  }
+
+  updateMarkers(time, camera) {
+    const active = this.getActiveTargets(camera);
+    const count = active.length;
+    if (this.markerRings.count !== count) this.markerRings.count = count;
+    const dummy = this.markerDummy;
+    const pulse = 1 + Math.sin(time * 2.1) * 0.055;
+    for (let i = 0; i < count; i += 1) {
+      const fish = active[i];
+      const shell = fish.species.kind === 'shell';
+      const scale = (shell ? 0.7 : 0.78 + fish.species.length * 0.12) * pulse;
+      dummy.position.set(fish.root.position.x, LAYOUT.waterY + 0.045, fish.root.position.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.rotation.x = -Math.PI / 2;
+      dummy.scale.setScalar(scale);
+      dummy.updateMatrix();
+      this.markerRings.setMatrixAt(i, dummy.matrix);
+      this.markerPositions[i * 3] = fish.root.position.x;
+      this.markerPositions[i * 3 + 1] = LAYOUT.waterY + 0.82 + Math.sin(time * 1.9 + fish.seed) * 0.06;
+      this.markerPositions[i * 3 + 2] = fish.root.position.z;
+    }
+    this.markerRings.instanceMatrix.needsUpdate = true;
+    this.markerGlints.geometry.attributes.position.needsUpdate = true;
+    this.markerGlints.geometry.setDrawRange(0, count);
+    if (this.markerRings.material) {
+      this.markerRings.material.opacity = 0.82 + Math.sin(time * 1.9) * 0.12;
+    }
+  }
+
+  update(dt, time, camera) {
+    this.elapsed += dt;
+    const t = this.elapsed;
+
+    for (const fish of this.fish) {
+      if (!fish.root.visible) continue;
+
+      if (fish.catching) {
+        fish.catchAge += dt;
+        const progress = clamp(fish.catchAge / 0.72, 0, 1);
+        const arc = Math.sin(progress * Math.PI) * 2.25;
+        fish.root.position.y = fish.catchStartY + arc + progress * 1.1;
+        fish.root.rotation.z = Math.sin(progress * Math.PI * 2) * 0.4;
+        fish.root.rotation.x = progress * 0.5;
+        const s = fish.baseScale * (1 - progress * 0.62);
+        fish.root.scale.setScalar(s);
+        if (progress >= 1) this.finishCatch(fish);
+        continue;
+      }
+      if (fish.caught) continue;
+
+      const entry = fish.entry;
+      const isStatic = fish.species.kind === 'shell';
+      if (isStatic) {
+        fish.root.position.y = fish.baseDepth + Math.sin(t * 0.8 + fish.seed) * 0.008;
+        fish.root.rotation.y = fish.initial.rotationY + Math.sin(t * 0.22 + fish.seed) * 0.08;
+        continue;
+      }
+
+      const speedFactor = fish.species.kind === 'crustacean' ? 0.75 : 1;
+      const angle = entry.phase + t * entry.speed * speedFactor + Math.sin(t * 0.21 + fish.seed) * 0.24;
+      const x = entry.x + Math.cos(angle) * entry.rx;
+      const z = entry.z + Math.sin(angle + fish.seed * 0.09) * entry.rz;
+      let y = fish.baseDepth + Math.sin(t * 1.4 + fish.seed) * (fish.species.kind === 'crustacean' ? 0.035 : 0.075);
+
+      if (fish.species.id === 'shrimp') {
+        y += Math.max(0, Math.sin(t * 2.3 + fish.seed)) * 0.12;
+      }
+      if (fish.species.id === 'squid') {
+        y += Math.sin(t * 1.05 + fish.seed) * 0.06;
+      }
+
+      const dx = x - fish.lastX;
+      const dz = z - fish.lastZ;
+      if (Math.hypot(dx, dz) > 0.00005) {
+        const targetHeading = Math.atan2(-dz, dx);
+        fish.heading = dampAngle(fish.heading, targetHeading, 5.5, dt);
+      }
+      fish.lastX = x;
+      fish.lastZ = z;
+      fish.root.position.set(x, y, z);
+      fish.root.rotation.y = fish.heading;
+      if (fish.species.kind === 'crustacean') {
+        fish.root.rotation.z = Math.sin(t * 2.1 + fish.seed) * 0.035;
+        fish.root.rotation.x = Math.sin(t * 0.8 + fish.seed) * 0.025;
+      } else if (fish.species.kind === 'fish') {
+        fish.root.rotation.z = Math.sin(t * 1.8 + fish.seed) * 0.035;
+        fish.root.rotation.x = Math.sin(t * 0.72 + fish.seed) * 0.025;
+      } else {
+        fish.root.rotation.z = Math.sin(t * 0.9 + fish.seed) * 0.05;
+      }
+    }
+
+    this.updateMarkers(time, camera);
+  }
+
+  getSpeciesCount() {
+    return this.fish.reduce((acc, fish) => {
+      acc[fish.species.id] = (acc[fish.species.id] || 0) + 1;
+      return acc;
+    }, {});
+  }
+}

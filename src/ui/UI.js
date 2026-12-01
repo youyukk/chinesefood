@@ -1,0 +1,528 @@
+import { SPECIES } from '../data/species.js';
+import { catchRequirements } from '../data/recipes.js';
+import { formatTime } from '../utils.js';
+
+const $ = (selector) => document.querySelector(selector);
+const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+const difficultyMarkup = (level) => {
+  let out = '<span class="difficulty" aria-label="难度 ' + level + ' 星">';
+  for (let i = 1; i <= 3; i += 1) out += `<i class="${i <= level ? 'is-on' : ''}"></i>`;
+  return `${out}</span>`;
+};
+
+const unique = (items) => [...new Set(items)];
+
+export class UI {
+  constructor(callbacks = {}) {
+    this.callbacks = callbacks;
+    this.el = {
+      loading: $('#loading'),
+      loadingBar: $('#loadingBar'),
+      fallback: $('#webglFallback'),
+      landing: $('#landing'),
+      startJourney: $('#startJourney'),
+      landingHowTo: $('#landingHowTo'),
+      landingAudio: $('#landingAudio'),
+      briefing: $('#briefing'),
+      briefingCard: $('#briefingCard'),
+      briefingContent: $('#briefingContent'),
+      briefingClose: $('#briefingClose'),
+      mobileBriefStart: $('#mobileBriefStart'),
+      briefingMobileTime: $('#briefingMobileTime'),
+      hud: $('#gameHud'),
+      hudDish: $('#hudDish'),
+      hudDishMeta: $('#hudDishMeta'),
+      timerPill: $('#timerPill'),
+      timerValue: $('#timerValue'),
+      timerBar: $('#timerBar'),
+      questCaught: $('#questCaught'),
+      questTotal: $('#questTotal'),
+      ingredientRows: $('#ingredientRows'),
+      pantryPreview: $('#pantryPreview'),
+      soundToggle: $('#soundToggle'),
+      helpToggle: $('#helpToggle'),
+      targetReadout: $('#targetReadout'),
+      targetText: $('#targetText'),
+      catchButton: $('#catchButton'),
+      fishTooltip: $('#fishTooltip'),
+      controlHint: $('#controlHint'),
+      dismissHint: $('#dismissHint'),
+      catchFeed: $('#catchFeed'),
+      completionWhisper: $('#completionWhisper'),
+      toastRoot: $('#toastRoot'),
+      helpModal: $('#helpModal'),
+      helpClose: $('#helpClose'),
+      helpContinue: $('#helpContinue'),
+      resultScreen: $('#resultScreen'),
+      resultLead: $('#resultLead'),
+      resultTime: $('#resultTime'),
+      resultCatch: $('#resultCatch'),
+      resultGrade: $('#resultGrade'),
+      resultCatches: $('#resultCatches'),
+      resultSteps: $('#resultSteps'),
+      resultDishName: $('#resultDishName'),
+      nextDishButton: $('#nextDishButton'),
+      resultHome: $('#resultHome'),
+      failScreen: $('#failScreen'),
+      failLead: $('#failLead'),
+      failProgress: $('#failProgress'),
+      failTime: $('#failTime'),
+      retryButton: $('#retryButton'),
+      failHome: $('#failHome'),
+      sceneFade: $('#sceneFade'),
+    };
+    this.currentRecipe = null;
+    this.requirements = [];
+    this.inventory = {};
+    this.rows = new Map();
+    this.hintDismissed = false;
+    this.lastTimerSecond = -1;
+    this.toastTimers = new Set();
+    this.catchFeedTimers = new Set();
+    this.resultTimeout = null;
+    this.bindEvents();
+  }
+
+  bindEvents() {
+    this.el.startJourney?.addEventListener('click', () => this.callbacks.onStart?.());
+    this.el.landingHowTo?.addEventListener('click', () => this.callbacks.onHelp?.('landing'));
+    this.el.landingAudio?.addEventListener('click', () => this.callbacks.onToggleSound?.());
+    this.el.briefingClose?.addEventListener('click', () => this.callbacks.onBriefingClose?.());
+    this.el.mobileBriefStart?.addEventListener('click', () => this.callbacks.onBeginRound?.(this.currentRecipe));
+    this.el.briefingContent?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-begin-round]');
+      if (button) this.callbacks.onBeginRound?.(this.currentRecipe);
+    });
+    this.el.soundToggle?.addEventListener('click', () => this.callbacks.onToggleSound?.());
+    this.el.helpToggle?.addEventListener('click', () => this.callbacks.onHelp?.('game'));
+    this.el.helpClose?.addEventListener('click', () => this.callbacks.onCloseHelp?.());
+    this.el.helpContinue?.addEventListener('click', () => this.callbacks.onCloseHelp?.());
+    this.el.helpModal?.querySelector('[data-close-help]')?.addEventListener('click', () => this.callbacks.onCloseHelp?.());
+    this.el.catchButton?.addEventListener('click', () => this.callbacks.onCatchButton?.());
+    this.el.dismissHint?.addEventListener('click', () => this.hideControlHint());
+    this.el.nextDishButton?.addEventListener('click', () => this.callbacks.onNextRound?.());
+    this.el.resultHome?.addEventListener('click', () => this.callbacks.onHome?.());
+    this.el.retryButton?.addEventListener('click', () => this.callbacks.onRetry?.());
+    this.el.failHome?.addEventListener('click', () => this.callbacks.onHome?.());
+
+  }
+
+  setLoadingProgress(progress, text) {
+    if (this.el.loadingBar) this.el.loadingBar.style.width = `${Math.max(8, Math.min(100, progress))}%`;
+    if (text) {
+      const title = this.el.loading.querySelector('.loading-title');
+      if (title) title.textContent = text;
+    }
+  }
+
+  async finishLoading(showLanding = true) {
+    await wait(350);
+    this.setLoadingProgress(100);
+    await wait(280);
+    this.el.loading.classList.add('is-done');
+    await wait(200);
+    if (showLanding) {
+      this.el.landing.classList.remove('is-inactive');
+      this.el.landing.setAttribute('aria-hidden', 'false');
+    }
+  }
+
+  showFallback() {
+    this.el.fallback.hidden = false;
+    this.el.loading.classList.add('is-done');
+  }
+
+  showLanding() {
+    this.el.landing.classList.remove('is-inactive');
+    this.el.landing.setAttribute('aria-hidden', 'false');
+    this.el.hud.classList.remove('is-active');
+    this.el.hud.setAttribute('aria-hidden', 'true');
+  }
+
+  hideLanding() {
+    this.el.landing.classList.add('is-inactive');
+    this.el.landing.setAttribute('aria-hidden', 'true');
+  }
+
+  showBriefing(recipe) {
+    this.currentRecipe = recipe;
+    this.renderBriefing(recipe);
+    this.el.briefing.classList.remove('is-inactive');
+    this.el.briefing.setAttribute('aria-hidden', 'false');
+    this.el.briefingCard.scrollTop = 0;
+    if (this.el.briefingMobileTime) this.el.briefingMobileTime.textContent = formatTime(recipe.timeLimit);
+  }
+
+  hideBriefing() {
+    this.el.briefing.classList.add('is-inactive');
+    this.el.briefing.setAttribute('aria-hidden', 'true');
+  }
+
+  renderBriefing(recipe) {
+    const mainIngredient = recipe.ingredients.find((ingredient) => ingredient.source === 'pond');
+    const mainSpecies = SPECIES[mainIngredient.species];
+    const ingredients = recipe.ingredients.map((ingredient) => {
+      const isPantry = ingredient.source === 'pantry';
+      const glyph = isPantry ? ingredient.name.slice(0, 1) : SPECIES[ingredient.species].char;
+      return `
+        <li class="${isPantry ? 'is-pantry' : ''}">
+          <span class="ingredient-glyph">${glyph}</span>
+          <div class="ingredient-info">
+            <strong>${ingredient.name}</strong>
+            <span>${isPantry ? '厨房常备' : '鱼塘 · 主料'}</span>
+            <i class="ingredient-sep"></i>
+            <span>${ingredient.amount} ${ingredient.unit}</span>
+          </div>
+          <span class="ingredient-source ${isPantry ? 'is-pantry' : ''}">${isPantry ? '常备' : '今捕'}</span>
+        </li>`;
+    }).join('');
+
+    const seasonings = recipe.seasonings.map((item) => `<span>${item}</span>`).join('');
+    const steps = recipe.steps.map((step, index) => `
+      <li><b>${String(index + 1).padStart(2, '0')}</b><p>${step}</p></li>
+    `).join('');
+
+    this.el.briefingContent.innerHTML = `
+      <div class="brief-hero">
+        <div class="brief-hero__left">
+          <span class="eyebrow eyebrow--paper">今日鲜味 · 塘上菜单</span>
+          <h2 class="brief-name">${recipe.name}</h2>
+          <p class="brief-pinyin">${recipe.pinyin}</p>
+          <p class="brief-story">${recipe.story}</p>
+          <div class="brief-meta">
+            <div class="brief-meta__item"><span>菜系</span><strong>${recipe.cuisine}</strong></div>
+            <div class="brief-meta__item"><span>烹饪</span><strong>${recipe.cookingMethod}</strong></div>
+            <div class="brief-meta__item"><span>难度</span><strong>${difficultyMarkup(recipe.difficulty)}<em style="font-style:normal;margin-left:8px;font-size:11px;color:rgba(77,88,72,.5)">${recipe.difficultyLabel}</em></strong></div>
+            <div class="brief-meta__item"><span>限时</span><strong>${formatTime(recipe.timeLimit)}</strong></div>
+          </div>
+        </div>
+        <div class="dish-plate" aria-hidden="true">
+          <span class="dish-plate__char">${mainSpecies.char}</span>
+          <p class="dish-plate__caption">${recipe.cuisine} · ${recipe.cookingMethod}</p>
+          <span class="plate-leaf plate-leaf--one"></span>
+          <span class="plate-leaf plate-leaf--two"></span>
+          <span class="plate-leaf plate-leaf--three"></span>
+          <span class="plate-dot"></span>
+        </div>
+      </div>
+      <div class="brief-body">
+        <section class="brief-block">
+          <header class="brief-block__head"><h3>所需食材</h3><span>INGREDIENTS</span></header>
+          <ul class="ingredient-list">${ingredients}</ul>
+          <p class="sauce-label">调味 · SEASONING</p>
+          <div class="seasoning-row">${seasonings}</div>
+        </section>
+        <section class="brief-block">
+          <header class="brief-block__head"><h3>烹饪方法</h3><span>${recipe.cookingMethod.toUpperCase()}</span></header>
+          <ol class="method-list">${steps}</ol>
+          <p class="brief-plating">「${recipe.plating}」</p>
+        </section>
+      </div>
+      <footer class="brief-footer">
+        <div class="brief-time">
+          <span class="brief-time__ring">${recipe.timeLimit}</span>
+          <p>从入塘起计时<strong>鲜材不等人，慢火不候客</strong></p>
+        </div>
+        <div>
+          <button class="brush-button" type="button" data-begin-round>
+            <span class="brush-button__ink"></span>
+            <span class="brush-button__text">开始备菜</span>
+            <span class="brush-button__arrow">→</span>
+          </button>
+          <p class="brief-note">计时开始后，请在限定时间内备齐所有鱼塘主料</p>
+        </div>
+      </footer>
+    `;
+  }
+
+  startGameHud(recipe, inventory) {
+    this.currentRecipe = recipe;
+    this.requirements = catchRequirements(recipe);
+    this.inventory = { ...inventory };
+    this.rows.clear();
+    this.el.hudDish.textContent = recipe.name;
+    this.el.hudDishMeta.textContent = `${recipe.cuisine} · ${recipe.cookingMethod} · ${recipe.difficultyLabel}`;
+    const rows = this.requirements.map((req) => {
+      const species = SPECIES[req.species];
+      return `
+        <div class="ingredient-row" data-species="${req.species}">
+          <span class="ingredient-icon">${species.char}</span>
+          <div class="ingredient-copy">
+            <strong>${req.name}</strong>
+            <span>${species.habitat} · 待捕</span>
+          </div>
+          <div class="ingredient-count"><b data-count>0</b><span>/${req.count}</span></div>
+        </div>`;
+    }).join('');
+    this.el.ingredientRows.innerHTML = rows;
+    this.requirements.forEach((req) => {
+      this.rows.set(req.species, this.el.ingredientRows.querySelector(`[data-species="${req.species}"]`));
+    });
+
+    const pantryNames = recipe.ingredients
+      .filter((ingredient) => ingredient.source === 'pantry')
+      .map((ingredient) => ingredient.name);
+    const pantry = unique([...pantryNames, ...recipe.seasonings.slice(0, 2)]);
+    this.el.pantryPreview.textContent = pantry.slice(0, 4).join(' · ') + (pantry.length > 4 ? ' 等' : '');
+
+    this.refreshInventory(false);
+    this.el.timerValue.textContent = formatTime(recipe.timeLimit);
+    this.el.timerBar.style.width = '100%';
+    this.el.timerPill.classList.remove('is-urgent');
+    this.lastTimerSecond = -1;
+    this.el.targetText.textContent = '循着金色涟漪，寻找今日鲜味';
+    this.el.targetReadout.classList.remove('is-ready', 'is-error');
+    this.el.hud.classList.remove('has-target', 'is-near-fish');
+    this.el.catchButton.classList.remove('is-casting');
+    this.el.catchButton.removeAttribute('disabled');
+    this.el.catchFeed.innerHTML = '';
+    this.el.completionWhisper.classList.remove('is-visible');
+    this.el.toastRoot.innerHTML = '';
+    this.el.controlHint.classList.remove('is-dismissed');
+    this.hintDismissed = false;
+    this.el.hud.classList.add('is-active');
+    this.el.hud.setAttribute('aria-hidden', 'false');
+  }
+
+  refreshInventory(animate = true) {
+    let caughtTotal = 0;
+    let requiredTotal = 0;
+    for (const req of this.requirements) {
+      const got = Math.min(this.inventory[req.species] || 0, req.count);
+      caughtTotal += got;
+      requiredTotal += req.count;
+      const row = this.rows.get(req.species);
+      if (row) {
+        const countEl = row.querySelector('[data-count]');
+        countEl.textContent = got;
+        row.classList.toggle('is-complete', got >= req.count);
+        const previous = Number(row.dataset.lastCount || 0);
+        if (animate && got > previous) {
+          row.classList.remove('is-flash');
+          void row.offsetWidth;
+          row.classList.add('is-flash');
+        }
+        row.dataset.lastCount = String(got);
+      }
+    }
+    this.el.questCaught.textContent = caughtTotal;
+    this.el.questTotal.textContent = requiredTotal;
+    return { caughtTotal, requiredTotal };
+  }
+
+  flashIngredient(species) {
+    const row = this.rows.get(species);
+    if (!row) return;
+    row.classList.remove('is-flash');
+    void row.offsetWidth;
+    row.classList.add('is-flash');
+  }
+
+  updateTimer(remaining, limit) {
+    const second = Math.max(0, Math.ceil(remaining));
+    if (second !== this.lastTimerSecond) {
+      this.lastTimerSecond = second;
+      this.el.timerValue.textContent = formatTime(second);
+      this.el.timerPill.classList.toggle('is-urgent', second <= 20);
+    }
+    const pct = Math.max(0, Math.min(100, (remaining / limit) * 100));
+    this.el.timerBar.style.width = `${pct}%`;
+  }
+
+  setTargetInfo(text, { ready = false, error = false } = {}) {
+    this.el.targetText.textContent = text;
+    this.el.targetReadout.classList.toggle('is-ready', ready);
+    this.el.targetReadout.classList.toggle('is-error', error);
+    this.el.hud.classList.toggle('has-target', ready);
+    this.el.hud.classList.toggle('is-near-fish', ready);
+  }
+
+  showTooltip(fish, distance, screenX, screenY, status) {
+    if (!fish) {
+      this.hideTooltip();
+      return;
+    }
+    const species = fish.species;
+    const statusClass = status === 'ready' ? '' : 'is-far';
+    const verdict = status === 'ready'
+      ? '可撒网'
+      : status === 'far'
+        ? '再靠近些'
+        : status === 'done'
+          ? '今日已备够'
+          : '非今日所需';
+    this.el.fishTooltip.innerHTML = `
+      <strong>${species.name}</strong>
+      <span>${species.habitat} · ${distance.toFixed(1)}m · <b class="${statusClass}">${verdict}</b></span>
+    `;
+    const width = window.innerWidth;
+    const tooltipWidth = 170;
+    const clampedX = Math.min(width - tooltipWidth - 14, Math.max(8, screenX));
+    const clampedY = Math.min(window.innerHeight - 70, Math.max(58, screenY));
+    this.el.fishTooltip.style.left = `${clampedX}px`;
+    this.el.fishTooltip.style.top = `${clampedY}px`;
+    this.el.fishTooltip.classList.toggle('is-flipped', screenX > width - tooltipWidth - 30);
+    this.el.fishTooltip.classList.add('is-visible');
+  }
+
+  hideTooltip() {
+    this.el.fishTooltip.classList.remove('is-visible');
+  }
+
+  setCatchBusy(busy, text = '撒网中…') {
+    this.el.catchButton.classList.toggle('is-casting', busy);
+    if (busy) {
+      this.el.catchButton.setAttribute('disabled', 'disabled');
+      this.setTargetInfo(text);
+    } else {
+      this.el.catchButton.removeAttribute('disabled');
+    }
+  }
+
+  showToast(message, { type = 'info', duration = 2600 } = {}) {
+    const toast = document.createElement('div');
+    toast.className = `toast${type === 'success' ? ' is-success' : type === 'error' ? ' is-error' : ''}`;
+    toast.textContent = message;
+    this.el.toastRoot.appendChild(toast);
+    while (this.el.toastRoot.children.length > 3) {
+      this.el.toastRoot.firstElementChild?.remove();
+    }
+    const timer = window.setTimeout(() => {
+      toast.classList.add('is-leaving');
+      const cleanup = window.setTimeout(() => {
+        toast.remove();
+        this.toastTimers.delete(timer);
+        this.toastTimers.delete(cleanup);
+      }, 380);
+      this.toastTimers.add(cleanup);
+    }, duration);
+    this.toastTimers.add(timer);
+  }
+
+  showCatchBurst(species, screenX, screenY) {
+    const burst = document.createElement('div');
+    burst.className = 'catch-burst';
+    const x = Math.min(window.innerWidth - 30, Math.max(30, screenX || window.innerWidth / 2));
+    const y = Math.min(window.innerHeight - 80, Math.max(80, screenY || window.innerHeight / 2));
+    burst.style.left = `${x}px`;
+    burst.style.top = `${y}px`;
+    burst.innerHTML = `
+      <span class="catch-burst__ring"></span>
+      <span class="catch-burst__char">${species.char}</span>
+      <span class="catch-burst__label">${species.name} <em>+1</em></span>
+    `;
+    document.body.appendChild(burst);
+    window.setTimeout(() => burst.remove(), 1100);
+  }
+
+  showCatchFeed(species) {
+    const item = document.createElement('div');
+    item.className = 'catch-feed__item';
+    item.innerHTML = `<span>${species.char}</span>${species.name} 入篓 <em>+1</em>`;
+    this.el.catchFeed.appendChild(item);
+    while (this.el.catchFeed.children.length > 4) {
+      this.el.catchFeed.firstElementChild?.remove();
+    }
+    const timer = window.setTimeout(() => {
+      item.classList.add('is-leaving');
+      const cleanup = window.setTimeout(() => {
+        item.remove();
+        this.catchFeedTimers.delete(cleanup);
+      }, 440);
+      this.catchFeedTimers.add(cleanup);
+      this.catchFeedTimers.delete(timer);
+    }, 2100);
+    this.catchFeedTimers.add(timer);
+  }
+
+  showCompletionWhisper(text = '鲜材已齐 · 可往灶房') {
+    this.el.completionWhisper.textContent = text;
+    this.el.completionWhisper.classList.add('is-visible');
+  }
+
+  hideControlHint() {
+    this.hintDismissed = true;
+    this.el.controlHint.classList.add('is-dismissed');
+  }
+
+  hideHud() {
+    this.el.hud.classList.remove('is-active', 'is-near-fish', 'has-target');
+    this.el.hud.setAttribute('aria-hidden', 'true');
+    this.hideTooltip();
+  }
+
+  showResult({ recipe, elapsed, inventory, grade }) {
+    const requirements = catchRequirements(recipe);
+    const total = requirements.reduce((sum, req) => sum + req.count, 0);
+    this.el.resultLead.textContent = `一篓水灵鲜货已经备好。今日这味「${recipe.name}」，只差灶上那一把火。`;
+    this.el.resultTime.textContent = formatTime(Math.max(0, elapsed));
+    this.el.resultCatch.textContent = `${total} 件`;
+    this.el.resultGrade.textContent = grade;
+    this.el.resultDishName.textContent = recipe.name;
+    this.el.resultCatches.innerHTML = requirements.map((req) => {
+      const species = SPECIES[req.species];
+      const count = inventory[req.species] || req.count;
+      return `<span class="result-catch-chip"><span>${species.char}</span>${species.name} × ${Math.min(count, req.count)}</span>`;
+    }).join('');
+    this.el.resultSteps.innerHTML = recipe.steps.map((step) => `<li>${step}</li>`).join('');
+    this.el.resultScreen.classList.remove('is-inactive');
+    this.el.resultScreen.setAttribute('aria-hidden', 'false');
+    this.hideHud();
+    window.setTimeout(() => this.el.nextDishButton?.focus({ preventScroll: true }), 500);
+  }
+
+  hideResult() {
+    this.el.resultScreen.classList.add('is-inactive');
+    this.el.resultScreen.setAttribute('aria-hidden', 'true');
+  }
+
+  showFail({ recipe, elapsed, progress, total }) {
+    this.el.failLead.textContent = `暮色漫过塘面，今日这味「${recipe.name}」终究没赶上晚饭。`;
+    this.el.failProgress.textContent = `${progress} / ${total}`;
+    this.el.failTime.textContent = formatTime(elapsed);
+    this.el.failScreen.classList.remove('is-inactive');
+    this.el.failScreen.setAttribute('aria-hidden', 'false');
+    this.hideHud();
+    window.setTimeout(() => this.el.retryButton?.focus({ preventScroll: true }), 500);
+  }
+
+  hideFail() {
+    this.el.failScreen.classList.add('is-inactive');
+    this.el.failScreen.setAttribute('aria-hidden', 'true');
+  }
+
+  showHelp() {
+    this.el.helpModal.classList.remove('is-inactive');
+    this.el.helpModal.setAttribute('aria-hidden', 'false');
+  }
+
+  hideHelp() {
+    this.el.helpModal.classList.add('is-inactive');
+    this.el.helpModal.setAttribute('aria-hidden', 'true');
+  }
+
+  syncSound(enabled) {
+    [this.el.landingAudio, this.el.soundToggle].forEach((button) => {
+      if (!button) return;
+      button.setAttribute('aria-pressed', String(enabled));
+      button.setAttribute('aria-label', enabled ? '关闭环境声' : '开启环境声');
+    });
+  }
+
+  async fadeCover(quick = false) {
+    this.el.sceneFade.classList.toggle('is-quick', quick);
+    this.el.sceneFade.classList.add('is-active');
+    await wait(quick ? 230 : 470);
+  }
+
+  async fadeReveal(quick = false) {
+    this.el.sceneFade.classList.remove('is-active');
+    await wait(quick ? 230 : 500);
+  }
+
+  clearResultTimeout() {
+    if (this.resultTimeout) window.clearTimeout(this.resultTimeout);
+    this.resultTimeout = null;
+  }
+}
