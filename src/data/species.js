@@ -1,7 +1,10 @@
-// 鱼塘生态：每一种水产都能在场景里被看见、被捕获。
+// 鱼塘基础 9 种可做菜的水产。
 // color/back/belly 会直接驱动 Three.js 里的程序化材质。
-export const SPECIES = {
+import { BIODIVERSE_SPECIES } from './biodiversity.js';
+
+const BASE_SPECIES = {
   bass: {
+    model: 'v2', form: 'fusiform', pattern: 'spots', tail: 'forked', motion: 'swim', category: '鱼类',
     id: 'bass',
     name: '鲈鱼',
     char: '鲈',
@@ -18,6 +21,7 @@ export const SPECIES = {
     active: '晨昏觅食',
   },
   crucian: {
+    model: 'v2', form: 'deep', pattern: 'scales', tail: 'forked', motion: 'swim', category: '鱼类',
     id: 'crucian',
     name: '鲫鱼',
     char: '鲫',
@@ -34,6 +38,7 @@ export const SPECIES = {
     active: '终日游弋',
   },
   bighead: {
+    model: 'v2', form: 'deep', pattern: 'mottle', tail: 'forked', motion: 'swim', category: '鱼类',
     id: 'bighead',
     name: '鳙鱼',
     char: '鳙',
@@ -50,6 +55,7 @@ export const SPECIES = {
     active: '缓慢巡游',
   },
   shrimp: {
+    model: 'v2', form: 'prawn', pattern: 'bands', motion: 'swim', category: '甲壳类',
     id: 'shrimp',
     name: '大虾',
     char: '虾',
@@ -66,6 +72,7 @@ export const SPECIES = {
     active: '弹跳急行',
   },
   crab: {
+    model: 'v2', form: 'crabSwim', pattern: 'mottle', motion: 'crawl', clearance: 0.1, category: '甲壳类',
     id: 'crab',
     name: '螃蟹',
     char: '蟹',
@@ -82,6 +89,7 @@ export const SPECIES = {
     active: '横行滩涂',
   },
   squid: {
+    model: 'v2', form: 'squid', pattern: 'spots', motion: 'swim', category: '头足类',
     id: 'squid',
     name: '鱿鱼',
     char: '鱿',
@@ -98,6 +106,7 @@ export const SPECIES = {
     active: '轻盈漂游',
   },
   scallop: {
+    model: 'v2', form: 'scallop', pattern: 'radial', motion: 'settled', clearance: 0.035, category: '贝类',
     id: 'scallop',
     name: '扇贝',
     char: '贝',
@@ -114,6 +123,7 @@ export const SPECIES = {
     active: '静卧滤食',
   },
   clam: {
+    model: 'v2', form: 'clam', pattern: 'growth', motion: 'settled', clearance: 0.035, category: '贝类',
     id: 'clam',
     name: '花蛤',
     char: '蛤',
@@ -130,6 +140,7 @@ export const SPECIES = {
     active: '静卧吐沙',
   },
   mantis: {
+    model: 'v2', form: 'mantis', pattern: 'bands', motion: 'crawl', clearance: 0.11, category: '甲壳类',
     id: 'mantis',
     name: '皮皮虾',
     char: '皮',
@@ -147,7 +158,14 @@ export const SPECIES = {
   },
 };
 
+export const SPECIES = Object.fromEntries([
+  ...Object.entries(BASE_SPECIES),
+  ...BIODIVERSE_SPECIES.map((species) => [species.id, species]),
+]);
+
 export const SPECIES_LIST = Object.values(SPECIES);
+export const EXTRA_SPECIES_LIST = BIODIVERSE_SPECIES;
+export const BASE_SPECIES_COUNT = Object.keys(BASE_SPECIES).length;
 
 export const RARITY = {
   common: { label: '常见', color: '#c7d7c5' },

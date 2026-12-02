@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { SPECIES } from '../data/species.js';
-import { createCreature } from '../world/creatures.js';
+import { SPECIES, EXTRA_SPECIES_LIST } from '../data/species.js';
+import { createV2Creature } from '../world/creaturesV2.js';
 import { pondBedHeightAt } from '../world/terrainMath.js';
 import { LAYOUT } from '../world/layout.js';
-import { PI2, clamp, dampAngle } from '../utils.js';
+import { PI2, clamp, dampAngle, SeededRandom } from '../utils.js';
 
 // 浅塘里各处都游着水产。开局时每种水产都有一尾在近岸水域，
 // 其余个体分布到塘心与远岸，供玩家涉水寻找。
@@ -65,15 +65,110 @@ const SPAWNS = {
 
 const MAX_MARKERS = 28;
 
+// 100 种新增海鲜的分布：黄金角 + 种子随机，尽量铺满整片塘，
+// 同时保证每个物种至少有一个个体。school 表示该物种在塘中的群体数量。
+const EXTRA_SPAWNS = (() => {
+  const rng = new SeededRandom(0x5ea5eed);
+  const map = {};
+  const total = EXTRA_SPECIES_LIST.length;
+  EXTRA_SPECIES_LIST.forEach((species, index) => {
+    const entries = [];
+    const count = Math.max(1, species.school || 1);
+    for (let j = 0; j < count; j += 1) {
+      const motion = species.motion || 'swim';
+      let rx = 0;
+      let rz = 0;
+      let speed = 0;
+      if (motion === 'swim') {
+        const small = species.length < 0.3;
+        rx = small ? rng.range(0.3, 0.8) : rng.range(0.55, 1.25);
+        rz = small ? rng.range(0.25, 0.6) : rng.range(0.4, 0.9);
+        speed = (small ? rng.range(0.22, 0.38) : rng.range(0.1, 0.23)) * (species.kind === 'fish' ? 1 : 0.8);
+      } else if (motion === 'crawl' || motion === 'bottom') {
+        rx = rng.range(0.16, 0.46);
+        rz = rng.range(0.12, 0.36);
+        speed = rng.range(0.035, 0.075);
+      } else if (motion === 'drift') {
+        rx = rng.range(0.5, 0.9);
+        rz = rng.range(0.35, 0.7);
+        speed = rng.range(0.04, 0.08);
+      }
+      const angle = index * 2.399963 + j * 1.171 + rng.range(-0.24, 0.24);
+      const radial = Math.sqrt((index + 0.5 + j * 0.37) / total) * 0.7 + rng.range(0, 0.05);
+      const rawX = Math.cos(angle) * LAYOUT.pond.rx * radial;
+      const rawZ = Math.sin(angle) * LAYOUT.pond.rz * radial;
+      const maxX = LAYOUT.pond.rx * 0.9 - rx;
+      const maxZ = LAYOUT.pond.rz * 0.9 - rz;
+      const x = clamp(rawX, -maxX, maxX);
+      const z = clamp(rawZ, -maxZ, maxZ);
+      entries.push({
+        x,
+        z,
+        rx,
+        rz,
+        speed,
+        phase: rng.range(0, PI2),
+        depth: 0,
+      });
+    }
+    map[species.id] = entries;
+  });
+  return map;
+})();
+
+const ALL_SPAWNS = { ...SPAWNS, ...EXTRA_SPAWNS };
+
+function clearanceFor(species) {
+  if (species.clearance != null) return species.clearance;
+  if (species.kind === 'shell') return 0.035;
+  if (species.kind === 'echinoderm') return 0.025;
+  if (species.kind === 'worm') return 0.025;
+  if (species.kind === 'crustacean') return 0.1;
+  if (species.kind === 'cephalopod') return 0.09;
+  if (species.motion === 'bottom' || species.motion === 'crawl' || species.motion === 'burrow') {
+    return Math.max(0.035, species.length * 0.17);
+  }
+  return 0.04;
+}
+
 function getSpawnRootY(species, x, z) {
   const bed = pondBedHeightAt(x, z);
-  if (species.kind === 'shell') return bed + 0.035;
-  if (species.id === 'crab') return bed + 0.13;
-  if (species.id === 'mantis') return bed + 0.16;
-  if (species.id === 'shrimp') return -0.15;
-  if (species.kind === 'cephalopod') return -0.2;
+  const motion = species.motion || 'swim';
+  if (motion === 'drift') return LAYOUT.waterY - 0.08;
+  if (species.kind === 'shell' || species.kind === 'echinoderm' || species.kind === 'worm') {
+    return bed + clearanceFor(species);
+  }
+  if (motion === 'crawl' || motion === 'bottom' || motion === 'burrow') {
+    return bed + clearanceFor(species);
+  }
+  if (species.kind === 'crustacean') return LAYOUT.waterY - 0.12;
+  if (species.kind === 'cephalopod') return LAYOUT.waterY - 0.17;
   // 浅水塘里，鱼背接近水面，玩家涉水时能直接看见。
-  return -0.24 - Math.min(0.12, species.length * 0.04);
+  return LAYOUT.waterY - 0.18 - Math.min(0.12, species.length * 0.05);
+}
+
+function displayScaleFor(species, index) {
+  let base = species.displayScale;
+  if (base == null) {
+    if (!species.id.startsWith('bd-')) {
+      base = species.kind === 'fish' ? 0.88 : 1;
+    } else if (species.kind === 'fish') {
+      base = clamp(0.38 / Math.max(0.1, species.length), 1, 1.8);
+    } else if (species.kind === 'shell') {
+      base = clamp(0.21 / Math.max(0.04, species.length), 1.25, 3);
+    } else if (species.kind === 'crustacean') {
+      base = clamp(0.26 / Math.max(0.06, species.length), 1.1, 2.2);
+    } else if (species.kind === 'echinoderm') {
+      base = clamp(0.16 / Math.max(0.06, species.length), 1.1, 2.1);
+    } else if (species.kind === 'worm') {
+      base = clamp(0.2 / Math.max(0.08, species.length), 1.2, 2.2);
+    } else if (species.kind === 'jellyfish') {
+      base = 1.35;
+    } else {
+      base = 1.15;
+    }
+  }
+  return base * (0.96 + (index % 3) * 0.03);
 }
 
 export class FishSystem {
@@ -94,16 +189,12 @@ export class FishSystem {
 
   spawnAll() {
     for (const species of Object.values(SPECIES)) {
-      const entries = SPAWNS[species.id] || [];
+      const entries = ALL_SPAWNS[species.id] || [];
       entries.forEach((entry, index) => {
-        const root = createCreature(species);
+        const root = createV2Creature(species);
         root.name = `${species.id}-${index}`;
         const initialY = getSpawnRootY(species, entry.x, entry.z);
-        const scale = species.kind === 'fish'
-          ? 0.9 + (index % 3) * 0.06
-          : species.kind === 'shell'
-            ? 1.05 + (index % 2) * 0.14
-            : 0.92 + (index % 3) * 0.055;
+        const scale = displayScaleFor(species, index);
         root.scale.setScalar(scale);
         const rotationY = (index * 2.11 + entry.phase) % PI2;
         root.position.set(entry.x, initialY, entry.z);
@@ -525,52 +616,62 @@ export class FishSystem {
       if (fish.caught) continue;
 
       const entry = fish.entry;
-      const isStatic = fish.species.kind === 'shell';
-      if (isStatic) {
-        fish.root.position.y = fish.baseDepth + Math.sin(t * 0.8 + fish.seed) * 0.008;
-        fish.root.rotation.y = fish.initial.rotationY + Math.sin(t * 0.22 + fish.seed) * 0.08;
+      const species = fish.species;
+      const motion = species.motion || 'swim';
+
+      if (motion === 'settled') {
+        fish.root.position.y = fish.baseDepth + Math.sin(t * 0.8 + fish.seed) * 0.006;
+        fish.root.rotation.y = fish.initial.rotationY + Math.sin(t * 0.22 + fish.seed) * 0.04;
+        fish.root.rotation.z = (Math.sin(t * 0.6 + fish.seed) * 0.008);
         continue;
       }
 
-      const speedFactor = fish.species.kind === 'crustacean' ? 0.75 : 1;
+      const speedFactor = motion === 'crawl' || motion === 'burrow' ? 0.56 : motion === 'bottom' ? 0.75 : 1;
       const angle = entry.phase + t * entry.speed * speedFactor + Math.sin(t * 0.21 + fish.seed) * 0.24;
       const x = entry.x + Math.cos(angle) * entry.rx;
       const z = entry.z + Math.sin(angle + fish.seed * 0.09) * entry.rz;
-      const bedY = pondBedHeightAt(x, z);
-      let y;
-      if (fish.species.id === 'crab') {
-        y = bedY + 0.13 + Math.sin(t * 1.4 + fish.seed) * 0.025;
-      } else if (fish.species.id === 'mantis') {
-        y = bedY + 0.16 + Math.sin(t * 1.4 + fish.seed) * 0.035;
-      } else {
-        y = fish.baseDepth + Math.sin(t * 1.4 + fish.seed) * 0.055;
+
+      if (motion === 'drift') {
+        fish.root.position.set(x, fish.baseDepth + Math.sin(t * 0.7 + fish.seed) * 0.08, z);
+        fish.root.rotation.y = fish.initial.rotationY + Math.sin(t * 0.35 + fish.seed) * 0.35;
+        fish.root.rotation.z = Math.sin(t * 0.9 + fish.seed) * 0.05;
+        const pulse = 1 + Math.sin(t * 1.35 + fish.seed) * 0.07;
+        fish.root.scale.setScalar(fish.baseScale * pulse);
+        continue;
       }
 
-      if (fish.species.id === 'shrimp') {
-        y += Math.max(0, Math.sin(t * 2.3 + fish.seed)) * 0.12;
-      }
-      if (fish.species.id === 'squid') {
-        y += Math.sin(t * 1.05 + fish.seed) * 0.06;
+      const bedY = pondBedHeightAt(x, z);
+      let y;
+      if (motion === 'bottom' || motion === 'crawl' || motion === 'burrow') {
+        y = bedY + clearanceFor(species) + Math.sin(t * 1.35 + fish.seed) * 0.012;
+      } else {
+        y = fish.baseDepth + Math.sin(t * 1.4 + fish.seed) * 0.045;
+        if (species.kind === 'crustacean' && species.form === 'prawn') {
+          y += Math.max(0, Math.sin(t * 2.3 + fish.seed)) * 0.08;
+        }
       }
 
       const dx = x - fish.lastX;
       const dz = z - fish.lastZ;
       if (Math.hypot(dx, dz) > 0.00005) {
         const targetHeading = Math.atan2(-dz, dx);
-        fish.heading = dampAngle(fish.heading, targetHeading, 5.5, dt);
+        fish.heading = dampAngle(fish.heading, targetHeading, motion === 'crawl' ? 2.8 : 5.5, dt);
       }
       fish.lastX = x;
       fish.lastZ = z;
       fish.root.position.set(x, y, z);
       fish.root.rotation.y = fish.heading;
-      if (fish.species.kind === 'crustacean') {
-        fish.root.rotation.z = Math.sin(t * 2.1 + fish.seed) * 0.035;
-        fish.root.rotation.x = Math.sin(t * 0.8 + fish.seed) * 0.025;
-      } else if (fish.species.kind === 'fish') {
+      fish.root.scale.setScalar(fish.baseScale);
+      if (motion === 'crawl' || motion === 'burrow') {
+        fish.root.rotation.z = fish.initial.rotationY * 0 + Math.sin(t * 1.3 + fish.seed) * 0.028;
+      } else if (species.kind === 'fish') {
         fish.root.rotation.z = Math.sin(t * 1.8 + fish.seed) * 0.035;
         fish.root.rotation.x = Math.sin(t * 0.72 + fish.seed) * 0.025;
+      } else if (species.kind === 'crustacean') {
+        fish.root.rotation.z = Math.sin(t * 1.7 + fish.seed) * 0.03;
+        fish.root.rotation.x = Math.sin(t * 0.8 + fish.seed) * 0.025;
       } else {
-        fish.root.rotation.z = Math.sin(t * 0.9 + fish.seed) * 0.05;
+        fish.root.rotation.z = Math.sin(t * 0.9 + fish.seed) * 0.045;
       }
     }
 

@@ -1,4 +1,4 @@
-import { SPECIES } from '../data/species.js';
+import { SPECIES, SPECIES_LIST } from '../data/species.js';
 import { catchRequirements } from '../data/recipes.js';
 import { formatTime } from '../utils.js';
 
@@ -21,6 +21,7 @@ export class UI {
       loadingBar: $('#loadingBar'),
       fallback: $('#webglFallback'),
       landing: $('#landing'),
+      speciesCount: $('#speciesCount'),
       startJourney: $('#startJourney'),
       landingHowTo: $('#landingHowTo'),
       landingAudio: $('#landingAudio'),
@@ -76,6 +77,7 @@ export class UI {
       depthLabel: $('#depthLabel'),
     };
     this.currentRecipe = null;
+    if (this.el.speciesCount) this.el.speciesCount.textContent = String(SPECIES_LIST.length);
     this.requirements = [];
     this.inventory = {};
     this.rows = new Map();
@@ -367,7 +369,7 @@ export class UI {
           : '可入篓';
     this.el.fishTooltip.innerHTML = `
       <strong>${species.name}</strong>
-      <span>${species.habitat} · ${distance.toFixed(1)}m · <b class="${statusClass}">${verdict}</b></span>
+      <span>${species.category || '水产'} · ${species.habitat} · ${distance.toFixed(1)}m · <b class="${statusClass}">${verdict}</b></span>
     `;
     const width = window.innerWidth;
     const tooltipWidth = 170;
