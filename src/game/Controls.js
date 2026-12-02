@@ -5,27 +5,40 @@ import { clamp, dampAngle, damp } from '../utils.js';
 
 const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
 
+const FISHPOND_SURFACE = {
+  spawn: LAYOUT.spawn,
+  eyeHeight: LAYOUT.eyeHeight,
+  walkSpeed: 4.25,
+  waterSpeedFactor: 0.7,
+  groundHeight: groundHeightAt,
+  surfaceHeight: walkSurfaceHeightAt,
+  isWater: isInPond,
+};
+
 /**
  * 第一人称点地移动。
  * 桌面端与手机共用一套逻辑：轻点地面走路，按住拖动环顾。
  */
 export class PlayerControls {
-  constructor({ camera, canvas, nav, callbacks = {} }) {
+  constructor({ camera, canvas, nav, callbacks = {}, surface = {} }) {
     this.camera = camera;
     this.canvas = canvas;
     this.nav = nav;
     this.callbacks = callbacks;
+    this.surface = { ...FISHPOND_SURFACE, ...surface };
+    this.eyeHeight = this.surface.eyeHeight;
     this.enabled = false;
-    this.position = new THREE.Vector3(LAYOUT.spawn.x, LAYOUT.walkY, LAYOUT.spawn.z);
-    this.groundY = groundHeightAt(LAYOUT.spawn.x, LAYOUT.spawn.z);
-    this.inWater = isInPond(LAYOUT.spawn.x, LAYOUT.spawn.z);
-    this.yaw = LAYOUT.spawn.yaw;
-    this.pitch = LAYOUT.spawn.pitch;
+    const spawn = this.surface.spawn;
+    this.position = new THREE.Vector3(spawn.x, this.surface.groundHeight(spawn.x, spawn.z), spawn.z);
+    this.groundY = this.surface.groundHeight(spawn.x, spawn.z);
+    this.inWater = this.surface.isWater(spawn.x, spawn.z);
+    this.yaw = spawn.yaw ?? 0;
+    this.pitch = spawn.pitch ?? -0.13;
     this.path = [];
     this.pathIndex = 0;
     this.moving = false;
     this.currentSpeed = 0;
-    this.walkSpeed = 4.25;
+    this.walkSpeed = this.surface.walkSpeed;
     this.bobPhase = 0;
     this.bobAmount = 0;
     this.stepAccumulator = 0;
@@ -292,9 +305,9 @@ export class PlayerControls {
     this.joystickMove.x = 0;
     this.joystickMove.z = 0;
     this.inputActive = false;
-    this.groundY = groundHeightAt(x, z);
+    this.groundY = this.surface.groundHeight(x, z);
     this.position.set(x, this.groundY, z);
-    this.inWater = isInPond(x, z);
+    this.inWater = this.surface.isWater(x, z);
     this.yaw = yaw;
     this.pitch = pitch;
     this.currentSpeed = 0;
@@ -319,7 +332,7 @@ export class PlayerControls {
     if (!path || !path.length) return { ok: false, reason: 'unreachable' };
     this.path = path;
     this.pathIndex = 0;
-    this.destination = new THREE.Vector3(point.x, walkSurfaceHeightAt(point.x, point.z), point.z);
+    this.destination = new THREE.Vector3(point.x, this.surface.surfaceHeight(point.x, point.z), point.z);
     this.walkTarget = point;
     this.moving = true;
     this.callbacks.onWalkStart?.(point);
@@ -387,7 +400,7 @@ export class PlayerControls {
     dirX /= length;
     dirZ /= length;
 
-    const waterFactor = this.inWater ? 0.7 : 1;
+    const waterFactor = this.inWater ? this.surface.waterSpeedFactor : 1;
     const targetSpeed = this.walkSpeed * waterFactor * Math.max(0.25, input.magnitude);
     this.currentSpeed = damp(this.currentSpeed, targetSpeed, 6.5, dt);
     const step = Math.max(0, this.currentSpeed * dt);
@@ -405,7 +418,7 @@ export class PlayerControls {
       return;
     }
 
-    this.inWater = isInPond(this.position.x, this.position.z);
+    this.inWater = this.surface.isWater(this.position.x, this.position.z);
     this.moving = true;
     this.bobPhase += dt * ((this.inWater ? 4.6 : 6.6) + this.currentSpeed * 0.35);
     this.bobAmount = damp(this.bobAmount, 1, 5, dt);
@@ -422,7 +435,7 @@ export class PlayerControls {
       return;
     }
     this.justLookedAt = Math.max(0, this.justLookedAt - dt);
-    this.inWater = isInPond(this.position.x, this.position.z);
+    this.inWater = this.surface.isWater(this.position.x, this.position.z);
     const input = this.getMoveInput();
 
     if (input.magnitude > 0.04) {
@@ -457,13 +470,13 @@ export class PlayerControls {
             }
             const angleDelta = Math.abs((((desiredYaw - this.yaw + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI);
             const alignment = angleDelta > 1.4 ? 0.28 : angleDelta > 0.8 ? 0.65 : 1;
-            const waterFactor = this.inWater ? 0.7 : 1;
+            const waterFactor = this.inWater ? this.surface.waterSpeedFactor : 1;
             const targetSpeed = this.walkSpeed * waterFactor * alignment;
             this.currentSpeed = damp(this.currentSpeed, targetSpeed, 5.5, dt);
             const step = Math.min(dist, this.currentSpeed * dt);
             this.position.x += (dx / dist) * step;
             this.position.z += (dz / dist) * step;
-            this.inWater = isInPond(this.position.x, this.position.z);
+            this.inWater = this.surface.isWater(this.position.x, this.position.z);
             this.bobPhase += dt * ((this.inWater ? 4.6 : 6.6) + this.currentSpeed * 0.35);
             this.bobAmount = damp(this.bobAmount, 1, 5, dt);
             this.stepAccumulator += step;
@@ -480,7 +493,7 @@ export class PlayerControls {
       }
     }
 
-    const targetGround = groundHeightAt(this.position.x, this.position.z);
+    const targetGround = this.surface.groundHeight(this.position.x, this.position.z);
     this.groundY = damp(this.groundY, targetGround, this.moving ? 10 : 7, dt);
     this.position.y = this.groundY;
     this.applyCamera(dt);
@@ -503,7 +516,7 @@ export class PlayerControls {
     const rightZ = -Math.sin(this.yaw);
     this.camera.position.set(
       this.position.x + rightX * sway,
-      this.groundY + LAYOUT.eyeHeight + bob,
+      this.groundY + this.eyeHeight + bob,
       this.position.z + rightZ * sway,
     );
     const roll = this.bobAmount * Math.sin(this.bobPhase * 0.5) * 0.0045;
@@ -519,11 +532,11 @@ export class PlayerControls {
     const ray = this.raycaster.ray;
     if (ray.direction.y >= -0.001) return null;
     let previous = 0;
-    let previousDiff = ray.origin.y - walkSurfaceHeightAt(ray.origin.x, ray.origin.z);
+    let previousDiff = ray.origin.y - this.surface.surfaceHeight(ray.origin.x, ray.origin.z);
     const samplePoint = new THREE.Vector3();
     for (let distance = 0.35; distance <= 88; distance += 0.4) {
       samplePoint.copy(ray.origin).addScaledVector(ray.direction, distance);
-      const surface = walkSurfaceHeightAt(samplePoint.x, samplePoint.z);
+      const surface = this.surface.surfaceHeight(samplePoint.x, samplePoint.z);
       const diff = samplePoint.y - surface;
       if (diff <= 0 && previousDiff > 0) {
         // 在两次采样之间二分，保证点击水面和上坡都不会偏很远。
@@ -532,14 +545,14 @@ export class PlayerControls {
         for (let i = 0; i < 9; i += 1) {
           const mid = (low + high) * 0.5;
           samplePoint.copy(ray.origin).addScaledVector(ray.direction, mid);
-          const midDiff = samplePoint.y - walkSurfaceHeightAt(samplePoint.x, samplePoint.z);
+          const midDiff = samplePoint.y - this.surface.surfaceHeight(samplePoint.x, samplePoint.z);
           if (midDiff > 0) low = mid;
           else high = mid;
         }
         samplePoint.copy(ray.origin).addScaledVector(ray.direction, high);
         return new THREE.Vector3(
           samplePoint.x,
-          walkSurfaceHeightAt(samplePoint.x, samplePoint.z),
+          this.surface.surfaceHeight(samplePoint.x, samplePoint.z),
           samplePoint.z,
         );
       }

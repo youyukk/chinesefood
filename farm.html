@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#0d201e" />
+    <meta name="description" content="寻味山河 · 农场篇：走进一片没有山的林间农场，遇见鸡、鸭、鹅、鸽子、牛、羊、猪、青蛙和兔子。" />
+    <title>寻味山河 · 林间农场</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230d201e'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23d9b46c' stroke-width='2'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='serif' font-size='30' fill='%23e7c985'%3E牧%3C/text%3E%3C/svg%3E" />
+  </head>
+  <body class="farm-page">
+    <div id="app">
+      <canvas id="game-canvas" aria-label="林间农场 3D 场景"></canvas>
+      <div class="scene-wash" aria-hidden="true"></div>
+      <div class="film-grain" aria-hidden="true"></div>
+      <div class="edge-frame" aria-hidden="true"></div>
+
+      <div id="farmFallback" class="fallback" hidden>
+        <div class="fallback__card">
+          <span class="seal">憾</span>
+          <h2>林径未能映入此屏</h2>
+          <p>当前浏览器没有成功启用 WebGL。请换用最新版 Chrome、Safari 或 Edge，并确认已开启硬件加速。</p>
+        </div>
+      </div>
+
+      <div id="farmHud" class="farm-hud">
+        <header class="farm-top">
+          <div class="farm-brand">
+            <span class="farm-brand__seal">牧</span>
+            <div>
+              <strong>林中农场</strong>
+              <small>FOREST FARM · 晨光</small>
+            </div>
+          </div>
+          <div class="farm-tools">
+            <button id="farmSound" class="sound-orb" type="button" aria-label="开启农场环境声" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7"/><path class="wave" d="M18.8 6a8.5 8.5 0 0 1 0 12"/></svg>
+            </button>
+            <a class="farm-back" href="./index.html">← 回鱼塘</a>
+          </div>
+        </header>
+
+        <aside class="farm-watch" aria-label="农场见闻">
+          <div class="farm-watch__head">
+            <div><span>农场见闻</span><b id="farmProgress">0 / 9</b></div>
+            <small>走近它们，便会记下名字。</small>
+          </div>
+          <ul id="farmRoster" class="farm-roster"></ul>
+        </aside>
+
+        <div class="farm-control-hint desktop-only">
+          <b>WASD</b>漫步<i></i><b>反向拖拽</b>环顾<i></i><b>滚轮</b>缩放
+        </div>
+
+        <div id="farmNearby" class="farm-nearby" aria-live="polite"></div>
+
+        <div id="farmJoystick" class="virtual-joystick" aria-hidden="true" aria-label="移动摇杆">
+          <div class="virtual-joystick__base">
+            <span class="virtual-joystick__cross"></span>
+            <div class="virtual-joystick__knob"></div>
+          </div>
+          <span class="virtual-joystick__label">移动</span>
+        </div>
+
+        <div id="farmToast" class="farm-toast" aria-live="polite"></div>
+      </div>
+
+      <section id="farmIntro" class="farm-intro" aria-label="进入农场">
+        <div class="farm-intro__veil"></div>
+        <div class="farm-intro__content">
+          <p class="farm-eyebrow"><span></span>农场篇 · 林间九客</p>
+          <h1 class="farm-intro__title"><span>林间</span><em>农场</em><i>牧</i></h1>
+          <p class="farm-intro__sub">鸡犬相闻，六畜兴旺。</p>
+          <p class="farm-intro__desc">一片被树林围住的空地。鸡在草垛边啄食，牛在栏里反刍，<br />兔子和青蛙藏在林缘的草叶间。</p>
+          <div class="farm-intro__actions">
+            <button id="farmIntroStart" class="brush-button" type="button">
+              <span class="brush-button__ink"></span>
+              <span class="brush-button__text">走进农场</span>
+              <span class="brush-button__arrow" aria-hidden="true">→</span>
+            </button>
+            <a class="text-button" href="./index.html">回鱼塘</a>
+          </div>
+          <p class="farm-intro__hint">没有山。只有一圈密林、一条土路，和九种畜禽。</p>
+        </div>
+        <footer class="farm-intro__foot"><span class="pulse-dot"></span>林间农场已开 · 9 种畜禽 · 慢走细看</footer>
+        <span class="farm-vertical-poem" aria-hidden="true">鸡犬相闻</span>
+      </section>
+
+      <section id="farmComplete" class="farm-complete" aria-label="农场见闻完成">
+        <div class="farm-complete__scrim"></div>
+        <article class="farm-complete__card">
+          <span class="seal">牧</span>
+          <p class="farm-eyebrow">农场篇 · 林间九客</p>
+          <h2>九客皆已相识</h2>
+          <p class="farm-complete__lead">鸡、鸭、鹅、鸽子、牛、羊、猪、青蛙、兔子。<br />林间空地里的九种畜禽，都记进了这一页农场见闻。</p>
+          <div id="farmCompleteList" class="farm-complete__list"></div>
+          <div class="farm-complete__actions">
+            <button id="farmContinue" class="brush-button" type="button">
+              <span class="brush-button__ink"></span>
+              <span class="brush-button__text">再走一圈</span>
+              <span class="brush-button__arrow" aria-hidden="true">→</span>
+            </button>
+            <a class="text-button" href="./index.html">回鱼塘</a>
+          </div>
+        </article>
+      </section>
+
+      <div id="farmLoading" class="farm-loading" role="status" aria-live="polite">
+        <div class="farm-loading__mark">牧</div>
+        <p>正在穿过林径</p>
+        <small>听见鸡鸣，农场就在前面</small>
+        <div class="farm-loading__track"><span></span></div>
+      </div>
+
+      <noscript>
+        <div class="fallback">
+          <div class="fallback__card"><h2>请开启 JavaScript</h2><p>农场需要 JavaScript 与 WebGL 才能展开。</p></div>
+        </div>
+      </noscript>
+    </div>
+    <script type="module" src="/src/farm-main.js"></script>
+  </body>
+</html>

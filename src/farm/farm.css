@@ -1,0 +1,1034 @@
+/* =========================
+   寻味山河 · 农场篇
+   林间、纸色、九种畜禽。
+   ========================= */
+
+.farm-page {
+  background: #0b1b15;
+}
+
+.farm-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.75s var(--ease-soft);
+}
+
+.farm-hud.is-active {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* 顶部 */
+.farm-top {
+  position: absolute;
+  top: max(24px, env(safe-area-inset-top));
+  left: max(30px, env(safe-area-inset-left));
+  right: max(30px, env(safe-area-inset-right));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.farm-brand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  color: var(--cream);
+  text-shadow: 0 1px 16px rgba(3, 13, 9, 0.42);
+}
+
+.farm-brand__seal {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(225, 195, 132, 0.48);
+  color: var(--gold-light);
+  font-family: var(--serif);
+  font-size: 22px;
+  line-height: 1;
+  background: rgba(10, 26, 21, 0.2);
+}
+
+.farm-brand strong {
+  display: block;
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+}
+
+.farm-brand small {
+  display: block;
+  margin-top: 4px;
+  color: rgba(238, 227, 205, 0.58);
+  font-size: 8px;
+  letter-spacing: 0.3em;
+}
+
+.farm-tools {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  pointer-events: auto;
+}
+
+.farm-back {
+  padding: 9px 12px;
+  color: rgba(242, 228, 200, 0.82);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-decoration: none;
+  border: 1px solid rgba(225, 198, 138, 0.22);
+  border-radius: 999px;
+  background: rgba(8, 23, 19, 0.4);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.farm-back:hover {
+  color: var(--gold-light);
+  border-color: rgba(225, 199, 140, 0.48);
+  background: rgba(11, 31, 24, 0.6);
+}
+
+.farm-page .sound-orb {
+  color: var(--gold-light);
+  border-color: rgba(232, 207, 156, 0.34);
+  background: rgba(8, 23, 19, 0.42);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+}
+
+.farm-page .sound-orb.is-on {
+  color: var(--ink);
+  border-color: rgba(241, 220, 169, 0.8);
+  background: rgba(241, 220, 169, 0.86);
+}
+
+/* 左侧见闻册 */
+.farm-watch {
+  position: absolute;
+  top: 112px;
+  left: max(30px, env(safe-area-inset-left));
+  width: 258px;
+  padding: 18px 18px 16px;
+  color: var(--cream);
+  background: linear-gradient(145deg, rgba(8, 25, 20, 0.975), rgba(12, 35, 27, 0.94));
+  border: 1px solid rgba(216, 191, 139, 0.2);
+  box-shadow: 0 18px 50px rgba(2, 12, 8, 0.15);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.farm-watch__head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(217, 192, 141, 0.18);
+}
+
+.farm-watch__head > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.farm-watch__head span {
+  color: rgba(241, 224, 190, 0.72);
+  font-size: 9px;
+  letter-spacing: 0.24em;
+}
+
+.farm-watch__head b {
+  color: var(--gold-light);
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+}
+
+.farm-watch__head small {
+  display: block;
+  margin-top: 7px;
+  color: rgba(235, 224, 201, 0.48);
+  font-size: 10px;
+  letter-spacing: 0.07em;
+}
+
+.farm-roster {
+  display: grid;
+  gap: 2px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.farm-roster__item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 26px;
+  color: rgba(243, 236, 221, 0.92);
+  border-bottom: 1px dashed rgba(224, 203, 161, 0.16);
+  transition: color 0.45s ease, background 0.45s ease;
+}
+
+.farm-roster__item:last-child {
+  border-bottom: 0;
+}
+
+.farm-roster__mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border: 1px solid rgba(206, 183, 133, 0.18);
+  color: rgba(241, 225, 191, 0.84);
+  font-family: var(--sans);
+  font-size: 8px;
+  letter-spacing: 0.03em;
+  transition: border-color 0.45s ease, color 0.45s ease, background 0.45s ease;
+}
+
+.farm-roster__text {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.farm-roster__text b {
+  color: inherit;
+  font-family: var(--serif);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+}
+
+.farm-roster__text small {
+  color: rgba(237, 226, 203, 0.76);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+}
+
+.farm-roster__item > i {
+  width: 5px;
+  height: 5px;
+  margin-left: auto;
+  border: 1px solid rgba(226, 202, 150, 0.5);
+  border-radius: 50%;
+  transition: background 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease;
+}
+
+.farm-roster__item.is-seen {
+  color: var(--gold-light);
+  background: linear-gradient(90deg, rgba(216, 181, 109, 0.06), transparent);
+}
+
+.farm-roster__item.is-seen .farm-roster__mark {
+  color: var(--ink);
+  border-color: var(--gold-light);
+  background: var(--gold-light);
+}
+
+.farm-roster__item.is-seen .farm-roster__text small {
+  color: rgba(236, 216, 174, 0.62);
+}
+
+.farm-roster__item.is-seen > i {
+  border-color: var(--gold-light);
+  background: var(--gold-light);
+  box-shadow: 0 0 10px rgba(241, 220, 169, 0.42);
+}
+
+/* 底部操作提示 */
+.farm-control-hint {
+  position: absolute;
+  left: max(30px, env(safe-area-inset-left));
+  bottom: max(28px, calc(env(safe-area-inset-bottom) + 22px));
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: rgba(238, 230, 211, 0.58);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-shadow: 0 1px 10px rgba(4, 14, 10, 0.35);
+}
+
+.farm-control-hint b {
+  color: var(--gold-light);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+}
+
+.farm-control-hint i {
+  width: 1px;
+  height: 10px;
+  margin: 0 3px;
+  background: rgba(222, 201, 159, 0.25);
+}
+
+.farm-nearby {
+  position: fixed;
+  right: max(30px, env(safe-area-inset-right));
+  bottom: max(32px, calc(env(safe-area-inset-bottom) + 26px));
+  z-index: 17;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 9px 14px;
+  border: 1px solid rgba(225, 198, 138, 0.23);
+  color: var(--gold-light);
+  background: rgba(9, 25, 20, 0.58);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+  font-family: var(--serif);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(5px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  pointer-events: none;
+}
+
+.farm-nearby.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.farm-nearby > span {
+  color: rgba(238, 224, 196, 0.46);
+  font-family: var(--sans);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+}
+
+.farm-nearby.is-seen {
+  color: rgba(237, 222, 193, 0.66);
+}
+
+/* 新见闻提示 */
+.farm-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(34px, calc(env(safe-area-inset-bottom) + 28px));
+  z-index: 22;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: min(460px, calc(100vw - 44px));
+  padding: 13px 16px;
+  border: 1px solid rgba(231, 203, 146, 0.28);
+  color: var(--cream);
+  background: linear-gradient(135deg, rgba(8, 25, 20, 0.91), rgba(15, 40, 30, 0.82));
+  box-shadow: 0 18px 50px rgba(2, 12, 8, 0.24);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 10px);
+  transition: opacity 0.35s ease, transform 0.35s var(--ease-out);
+  pointer-events: none;
+}
+
+.farm-toast.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+.farm-toast__seal {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  color: var(--ink);
+  background: var(--gold-light);
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.farm-toast b {
+  display: block;
+  color: var(--gold-light);
+  font-family: var(--serif);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+}
+
+.farm-toast p {
+  margin: 5px 0 0;
+  color: rgba(238, 226, 204, 0.7);
+  font-size: 10px;
+  line-height: 1.7;
+  letter-spacing: 0.05em;
+}
+
+.farm-toast.is-intro {
+  bottom: auto;
+  top: max(98px, calc(env(safe-area-inset-top) + 84px));
+}
+
+/* 摇杆：从鱼塘篇继承视觉，只在触屏出现。 */
+.farm-page .virtual-joystick {
+  bottom: max(120px, calc(env(safe-area-inset-bottom) + 106px));
+}
+
+/* 进入农场的封面 */
+.farm-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  padding: 7vw 8vw;
+  background:
+    linear-gradient(90deg, rgba(6, 18, 14, 0.9) 0%, rgba(7, 22, 17, 0.64) 35%, rgba(7, 22, 17, 0.08) 72%, rgba(7, 22, 17, 0.2) 100%),
+    linear-gradient(180deg, rgba(4, 13, 10, 0.2), rgba(4, 13, 10, 0.52));
+  opacity: 1;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.farm-intro.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.farm-intro.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.farm-intro__veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 70% 45%, transparent 20%, rgba(5, 16, 12, 0.15) 78%);
+}
+
+.farm-intro__content {
+  position: relative;
+  z-index: 1;
+  width: min(580px, 54vw);
+  color: var(--cream);
+}
+
+.farm-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  color: rgba(237, 220, 184, 0.66);
+  font-size: 10px;
+  letter-spacing: 0.26em;
+}
+
+.farm-eyebrow > span {
+  display: inline-block;
+  width: 30px;
+  height: 1px;
+  background: var(--gold);
+  opacity: 0.7;
+}
+
+.farm-intro__title {
+  margin: 0;
+  color: var(--paper-light);
+  font-family: var(--serif);
+  font-size: clamp(72px, 9vw, 142px);
+  font-weight: 400;
+  line-height: 0.86;
+  letter-spacing: -0.06em;
+  text-shadow: 0 8px 42px rgba(1, 9, 5, 0.3);
+}
+
+.farm-intro__title span {
+  display: block;
+  margin-left: 0.05em;
+}
+
+.farm-intro__title em {
+  display: inline-block;
+  color: var(--gold-light);
+  font-style: normal;
+  letter-spacing: 0.04em;
+}
+
+.farm-intro__title i {
+  display: inline-grid;
+  place-items: center;
+  width: 0.46em;
+  height: 0.46em;
+  margin-left: 0.17em;
+  border: 1px solid rgba(242, 220, 172, 0.72);
+  color: var(--gold-light);
+  font-size: 0.17em;
+  font-style: normal;
+  line-height: 1;
+  vertical-align: 0.62em;
+  transform: rotate(-4deg);
+}
+
+.farm-intro__sub {
+  margin: 32px 0 0;
+  color: var(--paper-light);
+  font-family: var(--serif);
+  font-size: clamp(19px, 2vw, 25px);
+  letter-spacing: 0.22em;
+}
+
+.farm-intro__desc {
+  margin: 16px 0 0;
+  color: rgba(235, 225, 205, 0.64);
+  font-size: 12px;
+  line-height: 2;
+  letter-spacing: 0.08em;
+}
+
+.farm-intro__actions {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-top: 34px;
+}
+
+.farm-intro__actions .text-button {
+  color: rgba(239, 226, 200, 0.64);
+  text-decoration: none;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+
+.farm-intro__hint {
+  margin: 30px 0 0;
+  color: rgba(231, 220, 197, 0.34);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+}
+
+.farm-intro__foot {
+  position: absolute;
+  left: 8vw;
+  right: 8vw;
+  bottom: max(26px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: rgba(235, 223, 198, 0.38);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+}
+
+.farm-intro__foot .pulse-dot {
+  background: var(--gold);
+}
+
+.farm-vertical-poem {
+  position: absolute;
+  right: 5vw;
+  top: 42%;
+  color: rgba(241, 223, 186, 0.32);
+  font-family: var(--serif);
+  font-size: 13px;
+  letter-spacing: 0.6em;
+  writing-mode: vertical-rl;
+}
+
+/* 完成 */
+.farm-complete {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.6s var(--ease-soft);
+}
+
+.farm-complete.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.farm-complete__scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 14, 10, 0.66);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+.farm-complete__card {
+  position: relative;
+  width: min(550px, 94vw);
+  max-height: 91vh;
+  overflow: auto;
+  padding: 46px 52px 38px;
+  color: var(--paper-ink);
+  background:
+    linear-gradient(145deg, rgba(250, 245, 232, 0.98), rgba(232, 219, 196, 0.99)),
+    var(--paper-light);
+  box-shadow: 0 35px 90px rgba(0, 8, 4, 0.44);
+  text-align: center;
+  border: 1px solid rgba(92, 76, 48, 0.26);
+}
+
+.farm-complete__card::before {
+  content: '';
+  position: absolute;
+  inset: 10px;
+  border: 1px solid rgba(84, 100, 72, 0.18);
+  pointer-events: none;
+}
+
+.farm-complete__card .seal {
+  position: relative;
+  margin: 0 auto 18px;
+}
+
+.farm-complete__card .farm-eyebrow {
+  justify-content: center;
+  color: rgba(86, 104, 77, 0.66);
+}
+
+.farm-complete__card h2 {
+  margin: 5px 0 0;
+  color: #26392e;
+  font-family: var(--serif);
+  font-size: 34px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+}
+
+.farm-complete__lead {
+  margin: 18px 0 0;
+  color: #66725d;
+  font-family: var(--serif);
+  font-size: 13px;
+  line-height: 2.1;
+  letter-spacing: 0.06em;
+}
+
+.farm-complete__list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  margin: 23px 0 28px;
+  padding: 20px 4px;
+  border-top: 1px dashed rgba(76, 96, 68, 0.24);
+  border-bottom: 1px dashed rgba(76, 96, 68, 0.24);
+}
+
+.farm-complete__list span {
+  padding: 5px 10px;
+  color: #344d39;
+  border: 1px solid rgba(72, 96, 66, 0.26);
+  font-family: var(--serif);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  background: rgba(255, 252, 242, 0.44);
+}
+
+.farm-complete__actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+
+.farm-complete__actions .text-button {
+  color: #70806a;
+  text-decoration: none;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+
+/* 载入 */
+.farm-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--cream);
+  background:
+    radial-gradient(ellipse at 50% 44%, rgba(41, 73, 53, 0.26), transparent 55%),
+    #0a1b15;
+  transition: opacity 0.75s ease;
+}
+
+.farm-loading.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.farm-loading__mark {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  border: 1px solid rgba(228, 199, 137, 0.46);
+  color: var(--gold-light);
+  font-family: var(--serif);
+  font-size: 36px;
+  transform: rotate(-2deg);
+  animation: farmSealIn 1.2s var(--ease-out) both;
+}
+
+.farm-loading p {
+  margin: 22px 0 0;
+  color: var(--gold-light);
+  font-family: var(--serif);
+  font-size: 19px;
+  letter-spacing: 0.24em;
+  animation: farmFadeIn 1.2s 0.15s both;
+}
+
+.farm-loading small {
+  margin-top: 9px;
+  color: rgba(234, 222, 199, 0.4);
+  font-size: 9px;
+  letter-spacing: 0.24em;
+  animation: farmFadeIn 1.2s 0.35s both;
+}
+
+.farm-loading__track {
+  width: 150px;
+  height: 1px;
+  margin-top: 30px;
+  overflow: hidden;
+  background: rgba(226, 202, 154, 0.18);
+}
+
+.farm-loading__track span {
+  display: block;
+  width: 42%;
+  height: 100%;
+  background: var(--gold-light);
+  animation: farmLoad 1.3s ease-in-out infinite;
+}
+
+@keyframes farmLoad {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(360%); }
+}
+
+@keyframes farmSealIn {
+  from { opacity: 0; transform: scale(0.86) rotate(-6deg); }
+  to { opacity: 1; transform: scale(1) rotate(-2deg); }
+}
+
+@keyframes farmFadeIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 移动端 */
+@media (max-width: 820px) {
+  .farm-top {
+    top: max(18px, env(safe-area-inset-top));
+    left: max(16px, env(safe-area-inset-left));
+    right: max(16px, env(safe-area-inset-right));
+  }
+
+  .farm-brand__seal {
+    width: 32px;
+    height: 32px;
+    font-size: 19px;
+  }
+
+  .farm-brand strong {
+    font-size: 18px;
+  }
+
+  .farm-brand small {
+    font-size: 7px;
+    letter-spacing: 0.22em;
+  }
+
+  .farm-tools {
+    gap: 8px;
+  }
+
+  .farm-back {
+    font-size: 10px;
+  }
+
+  .farm-watch {
+    top: 84px;
+    left: max(16px, env(safe-area-inset-left));
+    right: max(16px, env(safe-area-inset-right));
+    width: auto;
+    padding: 12px 14px 11px;
+  }
+
+  .farm-watch__head {
+    padding-bottom: 8px;
+  }
+
+  .farm-watch__head > div {
+    align-items: center;
+  }
+
+  .farm-watch__head b {
+    font-size: 15px;
+  }
+
+  .farm-watch__head small {
+    display: none;
+  }
+
+  .farm-roster {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px 8px;
+    margin-top: 7px;
+  }
+
+  .farm-roster__item {
+    min-height: 27px;
+    gap: 5px;
+    border-bottom: 0;
+  }
+
+  .farm-roster__mark {
+    width: 18px;
+    height: 18px;
+    flex-basis: 18px;
+    font-size: 10px;
+  }
+
+  .farm-roster__text {
+    gap: 3px;
+  }
+
+  .farm-roster__text b {
+    font-size: 11px;
+  }
+
+  .farm-roster__text small {
+    display: none;
+  }
+
+  .farm-roster__item > i {
+    width: 4px;
+    height: 4px;
+  }
+
+  .farm-toast {
+    top: max(258px, calc(env(safe-area-inset-top) + 244px));
+    bottom: auto;
+    width: calc(100vw - 32px);
+  }
+
+  .farm-toast.is-intro {
+    top: max(258px, calc(env(safe-area-inset-top) + 244px));
+    bottom: auto;
+  }
+
+  .farm-nearby {
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(22px, calc(env(safe-area-inset-bottom) + 16px));
+    font-size: 11px;
+  }
+
+  .farm-control-hint {
+    display: none;
+  }
+
+  .farm-page .virtual-joystick {
+    bottom: max(94px, calc(env(safe-area-inset-bottom) + 82px));
+  }
+
+  .farm-intro {
+    align-items: flex-end;
+    padding: 0 22px 82px;
+    background:
+      linear-gradient(180deg, rgba(5, 16, 12, 0.18) 0%, rgba(5, 16, 12, 0.42) 38%, rgba(5, 16, 12, 0.93) 100%);
+  }
+
+  .farm-intro__content {
+    width: 100%;
+  }
+
+  .farm-intro__title {
+    font-size: clamp(68px, 22vw, 102px);
+  }
+
+  .farm-intro__sub {
+    margin-top: 24px;
+    font-size: 18px;
+  }
+
+  .farm-intro__desc {
+    font-size: 11px;
+    line-height: 1.9;
+  }
+
+  .farm-intro__desc br {
+    display: none;
+  }
+
+  .farm-intro__actions {
+    margin-top: 25px;
+    gap: 18px;
+  }
+
+  .farm-intro__hint {
+    margin-top: 20px;
+  }
+
+  .farm-intro__foot {
+    left: 22px;
+    right: 22px;
+    bottom: max(18px, env(safe-area-inset-bottom));
+    font-size: 8px;
+  }
+
+  .farm-vertical-poem {
+    display: none;
+  }
+
+  .farm-complete__card {
+    padding: 34px 24px 28px;
+  }
+
+  .farm-complete__card h2 {
+    font-size: 27px;
+  }
+
+  .farm-complete__lead {
+    font-size: 12px;
+  }
+
+  .farm-complete__actions {
+    flex-direction: column;
+    gap: 14px;
+  }
+}
+
+@media (max-width: 380px) {
+  .farm-watch {
+    top: 78px;
+  }
+
+  .farm-roster__text b {
+    font-size: 10px;
+  }
+
+  .farm-intro {
+    padding-bottom: 66px;
+  }
+
+  .farm-intro__desc {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+  .farm-top {
+    top: max(12px, env(safe-area-inset-top));
+  }
+
+  .farm-watch {
+    top: 64px;
+    right: auto;
+    width: 244px;
+    padding: 9px 12px;
+  }
+
+  .farm-roster {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .farm-roster__item {
+    min-height: 22px;
+  }
+
+  .farm-roster__mark {
+    width: 16px;
+    height: 16px;
+    flex-basis: 16px;
+    font-size: 9px;
+  }
+
+  .farm-page .virtual-joystick {
+    bottom: max(60px, calc(env(safe-area-inset-bottom) + 48px));
+  }
+
+  .farm-nearby {
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  .farm-toast {
+    top: auto;
+    right: 16px;
+    left: auto;
+    bottom: 16px;
+    width: min(42vw, 390px);
+    transform: none;
+  }
+
+  .farm-toast.is-visible {
+    transform: none;
+  }
+
+  .farm-toast.is-intro {
+    top: 16px;
+    bottom: auto;
+  }
+
+  .farm-intro {
+    align-items: center;
+    padding: 36px 42px;
+    background: linear-gradient(90deg, rgba(5, 16, 12, 0.93), rgba(5, 16, 12, 0.36));
+  }
+
+  .farm-intro__title {
+    font-size: 68px;
+  }
+
+  .farm-intro__sub {
+    margin-top: 17px;
+    font-size: 17px;
+  }
+
+  .farm-intro__desc,
+  .farm-intro__hint {
+    display: none;
+  }
+
+  .farm-intro__actions {
+    margin-top: 20px;
+  }
+
+  .farm-intro__foot {
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .farm-complete__card {
+    max-height: 94dvh;
+  }
+}

@@ -1,0 +1,263 @@
+import * as THREE from 'three';
+import { FARM, FARM_ANIMALS, farmGroundHeight, farmSurfaceHeight, farmIsWater } from './FarmConfig.js';
+import { FarmNav } from './FarmNav.js';
+import { FarmWorld } from './FarmWorld.js';
+import { PlayerControls } from '../game/Controls.js';
+import { VirtualJoystick } from '../game/VirtualJoystick.js';
+import { AudioEngine } from '../game/Audio.js';
+
+const POINTER_COARSE = window.matchMedia?.('(pointer: coarse)')?.matches;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * 农场篇是一个安静的漫步场景：没有计时和菜谱，目标是把林间九种畜禽都见上一面。
+ * 它复用鱼塘篇的 WASD/摇杆、反向鼠标和缩放；走路依旧不发声。
+ */
+export class FarmGame {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.mobile = Boolean(POINTER_COARSE) || window.innerWidth < 820;
+    this.debug = new URLSearchParams(window.location.search).get('debug') === '1';
+    this.autoStart = new URLSearchParams(window.location.search).get('autostart') === '1';
+    this.state = 'loading';
+    this.time = 0;
+    this.lastFrame = performance.now();
+    this.seen = new Set();
+    this.discoveryCount = 0;
+    this.toastTimer = null;
+    this.completionTimer = null;
+    this.hintAccumulator = 0;
+    this.audio = new AudioEngine();
+    this.audioStarted = false;
+
+    this.el = {
+      loading: document.querySelector('#farmLoading'),
+      intro: document.querySelector('#farmIntro'),
+      introStart: document.querySelector('#farmIntroStart'),
+      hud: document.querySelector('#farmHud'),
+      roster: document.querySelector('#farmRoster'),
+      progress: document.querySelector('#farmProgress'),
+      near: document.querySelector('#farmNearby'),
+      toast: document.querySelector('#farmToast'),
+      complete: document.querySelector('#farmComplete'),
+      completeList: document.querySelector('#farmCompleteList'),
+      continue: document.querySelector('#farmContinue'),
+      sound: document.querySelector('#farmSound'),
+      joystick: document.querySelector('#farmJoystick'),
+    };
+
+    this.nav = new FarmNav();
+    this.world = new FarmWorld(canvas, {
+      mobile: this.mobile,
+      onDiscover: (meta) => this.handleDiscover(meta),
+    });
+    this.controls = new PlayerControls({
+      camera: this.world.camera,
+      canvas,
+      nav: this.nav,
+      surface: {
+        spawn: FARM.spawn,
+        eyeHeight: FARM.eyeHeight,
+        walkSpeed: 4.4,
+        waterSpeedFactor: 1,
+        groundHeight: farmGroundHeight,
+        surfaceHeight: farmSurfaceHeight,
+        isWater: farmIsWater,
+      },
+      callbacks: {
+        onWalkStart: () => {},
+        onWalkEnd: () => {},
+        // 农场篇同样保持走路静音，只留下环境声与见闻提示。
+        onFootstep: () => {},
+        onArrive: () => {},
+        onZoom: () => {},
+      },
+    });
+    this.controls.setStart(FARM.spawn.x, FARM.spawn.z, FARM.spawn.yaw, FARM.spawn.pitch);
+    this.controls.setEnabled(false);
+
+    this.joystick = new VirtualJoystick({
+      element: this.el.joystick,
+      onChange: (x, z) => this.controls.setJoystickMove(x, z),
+      onStart: () => {},
+      onEnd: () => {},
+    });
+
+    this.renderRoster();
+    this.bind();
+    window.addEventListener('resize', () => this.world.resize());
+    this.loop = this.loop.bind(this);
+    this.frameId = requestAnimationFrame(this.loop);
+    this.boot();
+  }
+
+  renderRoster() {
+    if (!this.el.roster) return;
+    this.el.roster.innerHTML = FARM_ANIMALS.map((meta, index) => `
+      <li class="farm-roster__item" data-species="${meta.id}">
+        <span class="farm-roster__mark">${String(index + 1).padStart(2, '0')}</span>
+        <span class="farm-roster__text"><b>${meta.label}</b><small>${meta.epithet}</small></span>
+        <i aria-hidden="true"></i>
+      </li>
+    `).join('');
+    this.el.progress.textContent = `0 / ${FARM_ANIMALS.length}`;
+  }
+
+  bind() {
+    this.el.introStart?.addEventListener('click', () => this.begin());
+    this.el.continue?.addEventListener('click', () => this.resume());
+    this.el.sound?.addEventListener('click', () => this.toggleSound());
+    window.addEventListener('keydown', (event) => {
+      if (event.code === 'KeyM') this.toggleSound();
+    });
+  }
+
+  async boot() {
+    await wait(500);
+    this.el.loading?.classList.add('is-hidden');
+    this.world.render();
+    window.__FARM_READY__ = true;
+    if (this.autoStart) {
+      this.el.intro?.classList.add('is-hidden');
+      this.begin();
+    } else {
+      this.state = 'intro';
+      this.el.intro?.classList.add('is-visible');
+    }
+    if (this.debug) window.__FARM__ = { game: this, THREE };
+  }
+
+  async begin() {
+    if (this.state === 'playing') return;
+    this.el.intro?.classList.add('is-hidden');
+    this.state = 'playing';
+    this.controls.setEnabled(true);
+    this.world.animals.discoveryEnabled = true;
+    this.el.hud?.classList.add('is-active');
+    this.joystick.setEnabled(this.mobile);
+    try {
+      await this.audio.start();
+      this.audioStarted = true;
+      this.el.sound?.classList.add('is-on');
+      this.el.sound?.setAttribute('aria-pressed', 'true');
+    } catch {
+      this.audioStarted = false;
+    }
+    this.showToast('林中农场', '沿着土路走一圈，走近九种畜禽，记下它们的样子。', 'intro');
+  }
+
+  resume() {
+    this.el.complete?.classList.remove('is-visible');
+    this.state = 'playing';
+    this.controls.setEnabled(true);
+    this.world.animals.discoveryEnabled = true;
+    this.joystick.setEnabled(this.mobile);
+  }
+
+  async toggleSound() {
+    if (!this.audioStarted) {
+      try {
+        await this.audio.start();
+        this.audioStarted = true;
+      } catch {
+        return;
+      }
+    } else {
+      await this.audio.toggle();
+    }
+    const on = this.audio.enabled;
+    this.el.sound?.classList.toggle('is-on', on);
+    this.el.sound?.setAttribute('aria-pressed', String(on));
+  }
+
+  handleDiscover(meta) {
+    if (this.seen.has(meta.id)) return;
+    this.seen.add(meta.id);
+    this.discoveryCount += 1;
+    this.el.progress.textContent = `${this.discoveryCount} / ${FARM_ANIMALS.length}`;
+    const item = this.el.roster?.querySelector(`[data-species="${meta.id}"]`);
+    item?.classList.add('is-seen');
+    this.showToast(`${meta.label} · ${meta.epithet}`, meta.description, meta.id);
+    if (this.audioStarted && this.audio.enabled) {
+      const now = this.audio.now();
+      this.audio.note(523.25 + this.discoveryCount * 22, now, 0.3, 0.022, 'sine');
+      this.audio.note(783.99 + this.discoveryCount * 18, now + 0.09, 0.4, 0.014, 'sine');
+    }
+    if (this.discoveryCount >= FARM_ANIMALS.length && !this.completionTimer) {
+      this.completionTimer = window.setTimeout(() => this.finish(), 1600);
+    }
+  }
+
+  finish() {
+    if (this.state === 'complete') return;
+    this.state = 'complete';
+    this.world.animals.discoveryEnabled = false;
+    this.controls.setEnabled(false);
+    this.joystick.setEnabled(false);
+    if (this.el.completeList) {
+      this.el.completeList.innerHTML = FARM_ANIMALS.map((meta) => `<span>${meta.label} · ${meta.epithet}</span>`).join('');
+    }
+    this.el.complete?.classList.add('is-visible');
+    if (this.audioStarted && this.audio.enabled) {
+      const now = this.audio.now();
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        this.audio.note(freq, now + i * 0.16, 0.7, 0.024, 'sine');
+      });
+    }
+  }
+
+  showToast(title, body, kind = '') {
+    if (!this.el.toast) return;
+    window.clearTimeout(this.toastTimer);
+    this.el.toast.innerHTML = `<span class="farm-toast__seal">${kind === 'intro' ? '牧' : '见'}</span><div><b>${title}</b><p>${body}</p></div>`;
+    this.el.toast.className = `farm-toast is-visible ${kind ? `is-${kind}` : ''}`;
+    this.toastTimer = window.setTimeout(() => {
+      this.el.toast.classList.remove('is-visible');
+    }, kind === 'intro' ? 5200 : 4200);
+  }
+
+  updateNearby(dt) {
+    if (!this.el.near) return;
+    this.hintAccumulator += dt;
+    if (this.hintAccumulator < 0.2) return;
+    this.hintAccumulator = 0;
+    if (this.state !== 'playing') {
+      this.el.near.classList.remove('is-visible');
+      return;
+    }
+    let best = null;
+    let bestD = Infinity;
+    for (const animal of this.world.animals.animals) {
+      const d = Math.hypot(
+        animal.root.position.x - this.controls.position.x,
+        animal.root.position.z - this.controls.position.z,
+      );
+      if (d < bestD) {
+        bestD = d;
+        best = animal;
+      }
+    }
+    if (best && bestD < 6.4) {
+      const seen = this.seen.has(best.type);
+      this.el.near.innerHTML = `<span>${seen ? '已记' : '附近'}</span>${best.meta.label} · ${best.meta.epithet}`;
+      this.el.near.classList.add('is-visible');
+      this.el.near.classList.toggle('is-seen', seen);
+    } else {
+      this.el.near.classList.remove('is-visible');
+    }
+  }
+
+  loop(now) {
+    const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
+    this.lastFrame = now;
+    this.time += dt;
+    if (this.state === 'playing') {
+      this.controls.update(dt, this.time);
+    }
+    this.joystick.setEnabled(this.mobile && this.state === 'playing' && this.controls.enabled);
+    this.world.update(dt, this.time, this.world.camera, this.controls.position);
+    this.updateNearby(dt);
+    this.world.render();
+    this.frameId = requestAnimationFrame(this.loop);
+  }
+}

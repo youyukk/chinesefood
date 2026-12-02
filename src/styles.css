@@ -440,6 +440,31 @@ a:focus-visible {
   letter-spacing: 0.16em;
 }
 
+.scene-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border: 1px solid rgba(228, 201, 146, 0.22);
+  border-radius: 999px;
+  color: rgba(239, 225, 196, 0.66);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-decoration: none;
+  background: rgba(8, 23, 19, 0.18);
+  transition: color 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+}
+
+.scene-chip span {
+  color: var(--gold-light);
+}
+
+.scene-chip:hover {
+  color: var(--gold-light);
+  border-color: rgba(238, 214, 165, 0.5);
+  background: rgba(12, 32, 25, 0.34);
+}
+
 .landing-nav__meta i {
   display: block;
   width: 3px;
@@ -2907,6 +2932,11 @@ a:focus-visible {
   .landing-nav__meta > span,
   .landing-nav__meta > i {
     display: none;
+  }
+
+  .scene-chip {
+    padding: 6px 9px;
+    font-size: 8px;
   }
 
   .brand__mark {

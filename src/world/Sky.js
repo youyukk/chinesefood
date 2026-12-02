@@ -164,7 +164,7 @@ function mountainRing({ radius, baseHeight, peaks, color, seed = 1, opacity = 1 
   return mesh;
 }
 
-export function createSky() {
+export function createSky({ mountains = true } = {}) {
   const group = new THREE.Group();
   group.name = 'sky';
 
@@ -212,12 +212,14 @@ export function createSky() {
   sunSprite.scale.set(92, 92, 1);
   group.add(sunSprite);
 
-  const mountains = new THREE.Group();
-  mountains.name = 'mountains';
-  mountains.add(mountainRing({ radius: 232, baseHeight: 9, peaks: 38, color: '#9fc0b4', seed: 2, opacity: 0.52 }));
-  mountains.add(mountainRing({ radius: 176, baseHeight: 7, peaks: 33, color: '#83aa95', seed: 5, opacity: 0.64 }));
-  mountains.add(mountainRing({ radius: 122, baseHeight: 4, peaks: 23, color: '#608a72', seed: 8, opacity: 0.76 }));
-  group.add(mountains);
+  if (mountains) {
+    const mountainGroup = new THREE.Group();
+    mountainGroup.name = 'mountains';
+    mountainGroup.add(mountainRing({ radius: 232, baseHeight: 9, peaks: 38, color: '#9fc0b4', seed: 2, opacity: 0.52 }));
+    mountainGroup.add(mountainRing({ radius: 176, baseHeight: 7, peaks: 33, color: '#83aa95', seed: 5, opacity: 0.64 }));
+    mountainGroup.add(mountainRing({ radius: 122, baseHeight: 4, peaks: 23, color: '#608a72', seed: 8, opacity: 0.76 }));
+    group.add(mountainGroup);
+  }
 
   const clouds = new THREE.Group();
   clouds.name = 'clouds';
