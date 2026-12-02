@@ -1,52 +1,52 @@
 import * as THREE from 'three';
 import { SPECIES } from '../data/species.js';
 import { createCreature } from '../world/creatures.js';
-import { bedHeightAt } from '../world/Terrain.js';
+import { pondBedHeightAt } from '../world/terrainMath.js';
 import { LAYOUT } from '../world/layout.js';
 import { PI2, clamp, dampAngle } from '../utils.js';
 
-// 让每一种水产都至少有一群住在栈桥附近，
-// 又不会永久躲到木栈桥正下方看不见。
+// 浅塘里各处都游着水产。开局时每种水产都有一尾在近岸水域，
+// 其余个体分布到塘心与远岸，供玩家涉水寻找。
 const SPAWNS = {
   bass: [
-    { x: 2.0, z: 4.0, rx: 1.8, rz: 1.2, speed: 0.2, phase: 0.4, depth: -1.1 },
+    { x: 2.8, z: 8.9, rx: 1.8, rz: 1.2, speed: 0.2, phase: 0.4, depth: -0.3 },
     { x: -13.8, z: 4.5, rx: 2.0, rz: 1.4, speed: 0.16, phase: 2.2, depth: -1.24 },
     { x: 7.2, z: -9.5, rx: 1.5, rz: 1.4, speed: 0.22, phase: 4.5, depth: -1.33 },
   ],
   crucian: [
-    { x: -2.2, z: 4.5, rx: 1.8, rz: 1.2, speed: 0.19, phase: 1.4, depth: -0.95 },
+    { x: -3.0, z: 9.5, rx: 1.8, rz: 1.2, speed: 0.19, phase: 1.4, depth: -0.28 },
     { x: -6.9, z: 15.2, rx: 2.0, rz: 1.4, speed: 0.15, phase: 3.8, depth: -1.03 },
     { x: 18.0, z: -6.5, rx: 2.0, rz: 2.0, speed: 0.13, phase: 5.2, depth: -1.12 },
   ],
   bighead: [
-    { x: 0.5, z: -1.5, rx: 1.8, rz: 1.4, speed: 0.08, phase: 2.7, depth: -1.38 },
+    { x: 0.5, z: -1.5, rx: 1.8, rz: 1.4, speed: 0.08, phase: 2.7, depth: -0.34 },
     { x: -4.8, z: -9.4, rx: 1.7, rz: 1.2, speed: 0.1, phase: 0.8, depth: -1.72 },
   ],
   shrimp: [
-    { x: 3.0, z: 3.8, rx: 1.1, rz: 0.8, speed: 0.38, phase: 0.2, depth: -0.9 },
+    { x: 3.8, z: 9.2, rx: 1.1, rz: 0.8, speed: 0.38, phase: 0.2, depth: -0.16 },
     { x: -11.0, z: 7.3, rx: 1.6, rz: 1.2, speed: 0.36, phase: 1.7, depth: -0.98 },
     { x: 15.8, z: 4.8, rx: 1.6, rz: 1.2, speed: 0.42, phase: 3.3, depth: -1.03 },
     { x: -7.0, z: -7.4, rx: 1.4, rz: 1.0, speed: 0.33, phase: 4.9, depth: -0.96 },
   ],
   crab: [
-    { x: -3.0, z: 2.7, rx: 1.1, rz: 0.85, speed: 0.1, phase: 1.0, depth: -1.62 },
+    { x: -4.2, z: 8.4, rx: 1.1, rz: 0.85, speed: 0.1, phase: 1.0, depth: -0.44 },
     { x: 11.5, z: -5.0, rx: 1.4, rz: 1.0, speed: 0.08, phase: 2.5, depth: -1.8 },
     { x: -16.8, z: 5.2, rx: 1.4, rz: 0.9, speed: 0.09, phase: 4.1, depth: -1.74 },
     { x: 6.5, z: -10.5, rx: 1.1, rz: 0.8, speed: 0.11, phase: 5.7, depth: -1.82 },
   ],
   squid: [
-    { x: -0.5, z: 2.0, rx: 1.5, rz: 1.0, speed: 0.18, phase: 0.6, depth: -1.08 },
+    { x: 5.2, z: 9.4, rx: 1.5, rz: 1.0, speed: 0.18, phase: 0.6, depth: -0.2 },
     { x: -13.0, z: -6.2, rx: 1.6, rz: 1.1, speed: 0.14, phase: 2.9, depth: -1.22 },
     { x: 16.5, z: 8.4, rx: 1.2, rz: 1.0, speed: 0.21, phase: 4.4, depth: -1.33 },
   ],
   scallop: [
-    { x: 1.2, z: 5.8, rx: 0, rz: 0, speed: 0, phase: 0.4, depth: -1.9 },
+    { x: 2.0, z: 10.2, rx: 0, rz: 0, speed: 0, phase: 0.4, depth: -0.5 },
     { x: -6.2, z: 10.2, rx: 0, rz: 0, speed: 0, phase: 1.8, depth: -1.9 },
     { x: 14.5, z: 5.0, rx: 0, rz: 0, speed: 0, phase: 3.1, depth: -1.9 },
     { x: -14.5, z: -5.5, rx: 0, rz: 0, speed: 0, phase: 4.7, depth: -1.9 },
   ],
   clam: [
-    { x: 2.8, z: 5.2, rx: 0, rz: 0, speed: 0, phase: 0.3, depth: -1.95 },
+    { x: 3.6, z: 10.6, rx: 0, rz: 0, speed: 0, phase: 0.3, depth: -0.5 },
     { x: -5.3, z: 12.1, rx: 0, rz: 0, speed: 0, phase: 1.1, depth: -1.95 },
     { x: 6.1, z: 8.9, rx: 0, rz: 0, speed: 0, phase: 2.0, depth: -1.95 },
     { x: -13.8, z: 6.4, rx: 0, rz: 0, speed: 0, phase: 2.8, depth: -1.95 },
@@ -56,7 +56,7 @@ const SPAWNS = {
     { x: 15.4, z: 3.5, rx: 0, rz: 0, speed: 0, phase: 5.8, depth: -1.95 },
   ],
   mantis: [
-    { x: 3.6, z: 2.4, rx: 1.1, rz: 0.85, speed: 0.16, phase: 0.7, depth: -1.25 },
+    { x: 4.0, z: 8.0, rx: 1.1, rz: 0.85, speed: 0.16, phase: 0.7, depth: -0.35 },
     { x: -8.4, z: 10.9, rx: 1.4, rz: 1.0, speed: 0.13, phase: 2.2, depth: -1.4 },
     { x: 18.5, z: -5.0, rx: 1.2, rz: 0.9, speed: 0.12, phase: 3.8, depth: -1.48 },
     { x: 2.6, z: -4.4, rx: 1.4, rz: 1.0, speed: 0.14, phase: 5.3, depth: -1.42 },
@@ -66,8 +66,14 @@ const SPAWNS = {
 const MAX_MARKERS = 28;
 
 function getSpawnRootY(species, x, z) {
-  if (species.kind === 'shell') return bedHeightAt(x, z) + 0.04;
-  return species.depth;
+  const bed = pondBedHeightAt(x, z);
+  if (species.kind === 'shell') return bed + 0.035;
+  if (species.id === 'crab') return bed + 0.13;
+  if (species.id === 'mantis') return bed + 0.16;
+  if (species.id === 'shrimp') return -0.15;
+  if (species.kind === 'cephalopod') return -0.2;
+  // 浅水塘里，鱼背接近水面，玩家涉水时能直接看见。
+  return -0.24 - Math.min(0.12, species.length * 0.04);
 }
 
 export class FishSystem {
@@ -328,7 +334,7 @@ export class FishSystem {
   }
 
   isCatchable(fish) {
-    return fish && !fish.caught && !fish.catching && this.isNeeded(fish);
+    return Boolean(fish && !fish.caught && !fish.catching);
   }
 
   startCatch(fish) {
@@ -403,8 +409,10 @@ export class FishSystem {
   findTargetInView(camera, range = LAYOUT.netRange) {
     const forward = new THREE.Vector3();
     camera.getWorldDirection(forward);
-    let best = null;
-    let bestScore = Infinity;
+    let bestNeeded = null;
+    let bestNeededScore = Infinity;
+    let bestAny = null;
+    let bestAnyScore = Infinity;
     const camDir = new THREE.Vector3();
     const projected = new THREE.Vector3();
     for (const fish of this.fish) {
@@ -419,19 +427,25 @@ export class FishSystem {
       if (projected.z < -1 || projected.z > 1) continue;
       const centerDist = Math.hypot(projected.x, projected.y);
       const score = centerDist * 9 + dist * 0.08;
-      if (score < bestScore) {
-        bestScore = score;
-        best = fish;
+      if (this.isNeeded(fish)) {
+        if (score < bestNeededScore) {
+          bestNeededScore = score;
+          bestNeeded = fish;
+        }
+      } else if (score < bestAnyScore) {
+        bestAnyScore = score;
+        bestAny = fish;
       }
     }
-    return best;
+    // 当前食材优先；如果眼前只有别的水产，也会照常落网。
+    return bestNeeded || bestAny;
   }
 
   findNearestNeeded(camera) {
     let best = null;
     let bestDistance = Infinity;
     for (const fish of this.fish) {
-      if (!this.isCatchable(fish)) continue;
+      if (!this.isCatchable(fish) || !this.isNeeded(fish)) continue;
       const dist = camera.position.distanceTo(fish.root.position);
       if (dist < bestDistance) {
         bestDistance = dist;
@@ -445,7 +459,7 @@ export class FishSystem {
     if (!this.markersEnabled) return [];
     const grouped = new Map();
     for (const fish of this.fish) {
-      if (!this.isCatchable(fish)) continue;
+      if (!this.isCatchable(fish) || !this.isNeeded(fish)) continue;
       if (!grouped.has(fish.species.id)) grouped.set(fish.species.id, []);
       grouped.get(fish.species.id).push(fish);
     }
@@ -522,7 +536,15 @@ export class FishSystem {
       const angle = entry.phase + t * entry.speed * speedFactor + Math.sin(t * 0.21 + fish.seed) * 0.24;
       const x = entry.x + Math.cos(angle) * entry.rx;
       const z = entry.z + Math.sin(angle + fish.seed * 0.09) * entry.rz;
-      let y = fish.baseDepth + Math.sin(t * 1.4 + fish.seed) * (fish.species.kind === 'crustacean' ? 0.035 : 0.075);
+      const bedY = pondBedHeightAt(x, z);
+      let y;
+      if (fish.species.id === 'crab') {
+        y = bedY + 0.13 + Math.sin(t * 1.4 + fish.seed) * 0.025;
+      } else if (fish.species.id === 'mantis') {
+        y = bedY + 0.16 + Math.sin(t * 1.4 + fish.seed) * 0.035;
+      } else {
+        y = fish.baseDepth + Math.sin(t * 1.4 + fish.seed) * 0.055;
+      }
 
       if (fish.species.id === 'shrimp') {
         y += Math.max(0, Math.sin(t * 2.3 + fish.seed)) * 0.12;

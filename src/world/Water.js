@@ -75,19 +75,24 @@ const fragmentShader = /* glsl */ `
     float edge = smoothstep(0.72, 0.99, length(vec2(p.x / uPondRx, p.y / uPondRz)));
     float shallow = smoothstep(0.2, 0.96, edge);
 
-    vec3 water = mix(uDeepColor, uShallowColor, shallow * 0.9 + fresnel * 0.08);
+    vec3 water = mix(uDeepColor, uShallowColor, shallow * 0.85 + fresnel * 0.08);
     vec3 reflection = mix(uHorizonColor, uSkyColor, smoothstep(0.08, 0.76, normal.y));
-    water = mix(water, reflection, fresnel * 0.22);
+    // 即使垂直看下去，也保留一层很薄的天空色，让水面和青草区分开。
+    water = mix(water, reflection, 0.14 + fresnel * 0.3);
 
     // 顺光的金色碎光 + 一片柔和的太阳倒影
     vec3 reflectedSun = reflect(-viewDir, normal);
     float spec = pow(max(dot(reflectedSun, normalize(uSunDirection)), 0.0), 96.0);
     float broadGlow = pow(max(dot(reflectedSun, normalize(uSunDirection)), 0.0), 12.0);
-    float sparkleSeed = hash(floor(p * 9.0) + floor(uTime * 2.2));
-    float sparkle = step(0.988, sparkleSeed) * smoothstep(0.25, 0.9, fresnel + broadGlow);
-    water += uSunColor * spec * 0.42;
-    water += uSunColor * broadGlow * 0.055;
-    water += vec3(1.0, 0.9, 0.7) * sparkle * 0.34;
+    // 细碎金鳞：用连续的波峰做微光，避免网格状白色斑点。
+    float shimmer =
+      sin(p.x * 1.55 + uTime * 0.9 + sin(p.y * 0.42)) *
+      sin(p.y * 2.1 - uTime * 0.7) *
+      sin((p.x - p.y) * 1.3 + uTime * 0.45);
+    float glint = smoothstep(0.58, 0.98, shimmer) * smoothstep(0.2, 0.9, fresnel + broadGlow);
+    water += uSunColor * spec * 0.5;
+    water += uSunColor * broadGlow * 0.06;
+    water += uSunColor * glint * 0.16;
 
     // 岸边泛起的一线浅色水沫
     float foamLine = smoothstep(0.955, 1.0, edge) * (0.42 + 0.16 * sin(p.x * 2.1 + p.y * 1.8 + uTime * 1.2));
@@ -97,15 +102,15 @@ const fragmentShader = /* glsl */ `
     float deepPatch = smoothstep(0.42, 0.0, length(vec2(p.x / uPondRx, p.y / uPondRz)));
     water *= 0.93 + deepPatch * 0.035;
 
-    float alpha = mix(0.28, 0.53, fresnel);
-    alpha += foamLine * 0.12;
+    float alpha = mix(0.57, 0.73, fresnel);
+    alpha += foamLine * 0.16;
 
     float fogDepth = length(cameraPosition - vWorldPos);
     float fog = 1.0 - exp(-uFogDensity * uFogDensity * fogDepth * fogDepth);
     water = mix(water, uFogColor, fog * 0.58);
 
     gl_FragColor = vec4(water, alpha);
-    #include <tonemapping_fragment>
+    // 水面保留自己的颜色关系，不再被整体 ACES 压成灰绿。
     #include <colorspace_fragment>
   }
 `;
@@ -155,14 +160,14 @@ export function createWater({ isMobile = false } = {}) {
 
   const uniforms = {
     uTime: { value: 0 },
-    uDeepColor: { value: new THREE.Color('#173d38') },
-    uShallowColor: { value: new THREE.Color('#4b7d6e') },
-    uSkyColor: { value: new THREE.Color('#9fbab6') },
-    uHorizonColor: { value: new THREE.Color('#e0b98a') },
+    uDeepColor: { value: new THREE.Color('#0d4f68') },
+    uShallowColor: { value: new THREE.Color('#3f8fa2') },
+    uSkyColor: { value: new THREE.Color('#9fd2e6') },
+    uHorizonColor: { value: new THREE.Color('#cfe4e1') },
     uSunDirection: { value: SUN_DIRECTION.clone() },
-    uSunColor: { value: new THREE.Color('#ffd9a1') },
-    uFogColor: { value: new THREE.Color('#c7d4c4') },
-    uFogDensity: { value: 0.0072 },
+    uSunColor: { value: new THREE.Color('#fff4cf') },
+    uFogColor: { value: new THREE.Color('#bed8cf') },
+    uFogDensity: { value: 0.0038 },
     uPondRx: { value: LAYOUT.pond.rx },
     uPondRz: { value: LAYOUT.pond.rz },
   };

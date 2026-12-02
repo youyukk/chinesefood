@@ -2,21 +2,20 @@ import * as THREE from 'three';
 import { createSky } from './Sky.js';
 import { createWater } from './Water.js';
 import { createTerrain } from './Terrain.js';
-import { createDocks } from './Docks.js';
 import { createFlora } from './Flora.js';
-import { createArchitecture } from './Architecture.js';
 import { createAmbient } from './Ambient.js';
 import { FishSystem } from '../game/FishSystem.js';
 import { FishingNet } from '../game/FishingNet.js';
 import { LAYOUT } from './layout.js';
 import { SUN_DIRECTION } from './sun.js';
+import { groundHeightAt, walkSurfaceHeightAt } from './terrainMath.js';
 
 export class World {
   constructor(canvas, { mobile = false } = {}) {
     this.canvas = canvas;
     this.mobile = mobile;
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(new THREE.Color('#bfc2a8'), 0.0056);
+    this.scene.fog = new THREE.FogExp2(new THREE.Color('#c4dcd3'), 0.0038);
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.07, 380);
     this.scene.add(this.camera);
 
@@ -29,7 +28,7 @@ export class World {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.92;
+    this.renderer.toneMappingExposure = 0.99;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const ratio = Math.min(window.devicePixelRatio || 1, mobile ? 1.7 : 2);
@@ -44,12 +43,6 @@ export class World {
     this.terrain = createTerrain();
     this.scene.add(this.terrain.group);
 
-    this.architecture = createArchitecture();
-    this.scene.add(this.architecture.group);
-
-    this.docks = createDocks();
-    this.scene.add(this.docks.group);
-
     this.water = createWater({ isMobile: mobile });
     this.scene.add(this.water);
 
@@ -62,7 +55,7 @@ export class World {
     this.fishingNet = new FishingNet(this.camera);
 
     this.sunDirection = SUN_DIRECTION.clone();
-    this.sun = new THREE.DirectionalLight('#ffc17c', 2.7);
+    this.sun = new THREE.DirectionalLight('#fff1d0', 3.15);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
     this.sun.shadow.camera.left = -28;
@@ -76,9 +69,9 @@ export class World {
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
 
-    // 用一点暖色的环境补光，让背光面不至于全黑。
-    this.fillLight = new THREE.DirectionalLight('#ffd5ab', 1.2);
-    this.fillLight.position.set(24, 32, 30);
+    // 天光与背光面的柔和补光。
+    this.fillLight = new THREE.DirectionalLight('#d9eeff', 0.62);
+    this.fillLight.position.set(-24, 22, 18);
     this.scene.add(this.fillLight);
 
     // 点地移动时的金色落点标记
@@ -129,15 +122,15 @@ export class World {
     this.moveMarker.visible = false;
     this.scene.add(this.moveMarker);
 
-    this.camera.position.set(LAYOUT.spawn.x, LAYOUT.walkY + LAYOUT.eyeHeight, LAYOUT.spawn.z);
+    this.camera.position.set(LAYOUT.spawn.x, groundHeightAt(LAYOUT.spawn.x, LAYOUT.spawn.z) + LAYOUT.eyeHeight, LAYOUT.spawn.z);
     this.camera.rotation.set(LAYOUT.spawn.pitch, LAYOUT.spawn.yaw, 0, 'YXZ');
     this.resize();
   }
 
   setupLights() {
-    this.hemi = new THREE.HemisphereLight('#e5e7ce', '#656147', 1.55);
+    this.hemi = new THREE.HemisphereLight('#d7eef6', '#60744d', 1.26);
     this.scene.add(this.hemi);
-    this.scene.add(new THREE.AmbientLight('#93a184', 0.28));
+    this.scene.add(new THREE.AmbientLight('#b9d4bb', 0.22));
   }
 
   resize() {
@@ -156,24 +149,22 @@ export class World {
     this.sky.update(time, camera);
     this.terrain.update(time);
     if (this.water.userData.update) this.water.userData.update(time);
-    this.docks.update(time);
     this.flora.update(time);
-    this.architecture.update(time);
     this.ambient.update(dt, time);
     this.updateMoveMarker(dt);
 
     // 阴影相机跟着玩家，但太阳方向保持不变。
-    this.sun.target.position.set(playerPosition.x, LAYOUT.walkY, playerPosition.z);
+    this.sun.target.position.set(playerPosition.x, playerPosition.y + 0.4, playerPosition.z);
     this.sun.position
       .copy(this.sun.target.position)
-      .addScaledVector(this.sunDirection, 62);
+      .addScaledVector(this.sunDirection, 72);
     this.sun.target.updateMatrixWorld();
 
   }
 
   showMoveMarker(point) {
     if (!this.moveMarker) return;
-    this.moveMarker.position.set(point.x, LAYOUT.walkY + 0.018, point.z);
+    this.moveMarker.position.set(point.x, walkSurfaceHeightAt(point.x, point.z) + 0.018, point.z);
     this.moveMarker.visible = true;
     this.markerPulse = 0;
   }

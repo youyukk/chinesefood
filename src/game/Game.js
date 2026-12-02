@@ -46,6 +46,8 @@ export class Game {
     this.hover = { active: false, x: 0, y: 0, ndc: new THREE.Vector2() };
     this.hoverAccumulator = 0;
     this.hintAccumulator = 0;
+    this.lastInWater = null;
+    this.hasShownWadeTip = false;
     this.tempForward = new THREE.Vector3();
     this.tempTarget = new THREE.Vector3();
 
@@ -109,7 +111,7 @@ export class Game {
         onArrive: () => {
           this.world.hideMoveMarker();
         },
-        onFootstep: () => this.audio.step(),
+        onFootstep: (info) => this.handleFootstep(info),
       },
     });
 
@@ -250,6 +252,8 @@ export class Game {
     this.caughtLog = [];
     this.roundElapsed = 0;
     this.roundLimit = recipe.timeLimit;
+    this.lastInWater = null;
+    this.hasShownWadeTip = false;
     this.helpOpen = false;
     this.helpReturn = null;
     this.world.fish.configureRecipe(recipe);
@@ -266,6 +270,9 @@ export class Game {
     this.cameraMode = 'firstPerson';
     this.controls.setEnabled(false);
 
+    // 鱼群第一次 update 时才会游到各自轨道上；先让它们落位，再对准镜头，
+    // 否则窄屏上金圈会偏到视野一侧。
+    this.world.fish.update(1 / 60, this.world.clock, this.world.camera);
     const nearest = this.world.fish.findNearestNeeded(this.world.camera);
     if (nearest) {
       const dx = nearest.fish.root.position.x - this.controls.position.x;
@@ -275,14 +282,17 @@ export class Game {
       const targetPitch = -Math.atan2(LAYOUT.walkY + LAYOUT.eyeHeight - 0.02, horizontal);
       // 不把镜头死死锁在鱼身上：保留一点湖面和远山的呼吸感，
       // 金色涟漪仍然完整落在视野里。
+      const aimFactor = this.mobile ? 1 : 0.72;
       this.controls.setLook(
-        clamp(targetYaw * 0.72, -0.52, 0.52),
+        clamp(targetYaw * aimFactor, -0.62, 0.62),
         clamp(targetPitch * 0.58, -0.34, -0.07),
       );
       this.world.camera.rotation.set(this.controls.pitch, this.controls.yaw, 0, 'YXZ');
     }
 
     this.ui.startGameHud(recipe, this.inventory);
+    this.ui.updateBasketCount(0);
+    this.ui.setSceneContext(false);
     this.ui.updateTimer(this.roundLimit, this.roundLimit);
     this.ui.syncSound(this.audio.started ? this.audio.enabled : false);
     this.ui.setTargetInfo('循着金色涟漪，寻找今日鲜味');
@@ -299,7 +309,7 @@ export class Game {
     this.controls.setEnabled(true);
     this.world.fish.setMarkersEnabled(true);
     this.transitioning = false;
-    this.ui.showToast(`今日鲜味 · ${recipe.name}。金圈之内，便是所需。`, { duration: 3200 });
+    this.ui.showToast(`今日鲜味 · ${recipe.name}。沿草岸下水，所见鱼获皆可入篓。`, { duration: 3400 });
     this.updateTargetHints();
     this.hintTimer = window.setTimeout(() => this.ui.hideControlHint(), 13000);
     if (fromBoot) window.__XUNWEI_STARTED__ = true;
@@ -482,12 +492,11 @@ export class Game {
     if (!point) return;
     const walkable = this.nav.isWalkable(point.x, point.z);
     if (!walkable) {
-      if (isInPond(point.x, point.z, 2.2)) {
-        this.ui.showToast('水面不能落脚，沿栈桥或岸边走。', { type: 'error' });
-        this.world.ambient.ripples.spawn(point.x, point.z, { color: '#d5e0d4', scale: 0.8, opacity: 0.32, life: 1.2 });
-      } else {
-        this.ui.showToast('那里太远了，先沿塘边走走。', { type: 'error' });
-      }
+      const inOuter = (point.x / LAYOUT.outer.rx) ** 2 + (point.z / LAYOUT.outer.rz) ** 2 <= 1;
+      this.ui.showToast(
+        inOuter ? '树根挡住了路，绕开些走。' : '塘外林深，先回到岸边。',
+        { type: 'error' },
+      );
       return;
     }
     const result = this.controls.moveTo(point);
@@ -501,20 +510,11 @@ export class Game {
 
   handleFishTap(fish) {
     const distance = this.world.camera.position.distanceTo(fish.root.position);
-    const targetSpecies = this.world.fish.targetSpecies.has(fish.species.id);
-    if (!this.world.fish.isNeeded(fish)) {
-      const message = targetSpecies
-        ? `今日的${fish.species.name}已经备够了，留些给明日吧。`
-        : `今日菜单用不上${fish.species.name}，且放它回水里。`;
-      this.ui.showToast(message, { duration: 2200 });
-      this.audio.ui();
-      return;
-    }
     if (distance > LAYOUT.netRange) {
-      this.ui.showToast(`网长莫及，再沿栈桥靠近 ${Math.max(1, Math.ceil(distance - LAYOUT.netRange))} 米。`, { type: 'error' });
+      this.ui.showToast(`网长莫及，再向水里走近 ${Math.max(1, Math.ceil(distance - LAYOUT.netRange))} 米。`, { type: 'error' });
       this.ui.setTargetInfo(`太远了 · 还差 ${Math.max(1, Math.ceil(distance - LAYOUT.netRange))} 米`, { error: true });
       this.world.ambient.ripples.spawn(fish.root.position.x, fish.root.position.z, {
-        color: '#e3d6ae',
+        color: '#e3e8c5',
         scale: 0.6,
         opacity: 0.22,
         life: 1.1,
@@ -533,11 +533,11 @@ export class Game {
     }
     const nearest = this.world.fish.findNearestNeeded(this.world.camera);
     if (nearest && nearest.distance > LAYOUT.netRange) {
-      this.ui.showToast(`最近的${nearest.fish.species.name}还在 ${nearest.distance.toFixed(1)} 米外，跟着金圈再近些。`, { type: 'error' });
+      this.ui.showToast(`最近的${nearest.fish.species.name}还在 ${nearest.distance.toFixed(1)} 米外，向水中再走几步。`, { type: 'error' });
     } else {
-      this.ui.showToast('金色涟漪是鱼群的位置，转动视角对准它再撒网。', { type: 'error' });
+      this.ui.showToast('水面还没看见鱼影，转动视角再寻一寻。', { type: 'error' });
     }
-    this.ui.setTargetInfo('此处无网可落 · 先靠近金圈', { error: true });
+    this.ui.setTargetInfo('此处无网可落 · 先靠近鱼群', { error: true });
     this.audio.ui();
   }
 
@@ -559,10 +559,11 @@ export class Game {
   }
 
   resolveCatch(fish) {
-    if (this.state !== 'playing' || !this.world.fish.isNeeded(fish)) {
+    if (this.state !== 'playing') {
       this.endCatchLock();
       return;
     }
+    const wasNeeded = this.world.fish.isNeeded(fish);
     const started = this.world.fish.startCatch(fish);
     if (!started) {
       this.endCatchLock();
@@ -575,10 +576,11 @@ export class Game {
     this.world.fish.setRemaining(this.getRemainingMap());
     this.ui.inventory = { ...this.inventory };
     this.ui.refreshInventory(false);
-    this.ui.flashIngredient(species.id);
-    this.ui.showCatchFeed(species);
+    this.ui.updateBasketCount(this.getInventoryTotal());
+    if (wasNeeded) this.ui.flashIngredient(species.id);
+    this.ui.showCatchFeed(species, !wasNeeded);
     const onScreen = this.controls.projectToScreen(fish.root.position);
-    this.ui.showCatchBurst(species, onScreen.x, onScreen.y);
+    this.ui.showCatchBurst(species, onScreen.x, onScreen.y, !wasNeeded);
     this.world.ambient.ripples.spawn(fish.root.position.x, fish.root.position.z, {
       color: '#f0d596',
       scale: 1.8,
@@ -721,6 +723,8 @@ export class Game {
       this.controls.update(dt, time);
     }
 
+    if (this.controls && this.cameraMode === 'firstPerson') this.updateWaterState();
+
     if (this.state === 'playing' && !document.hidden) {
       this.roundElapsed += dt;
       this.ui.updateTimer(this.roundLimit - this.roundElapsed, this.roundLimit);
@@ -755,12 +759,50 @@ export class Game {
     }
   }
 
+  handleFootstep({ inWater } = {}) {
+    const inWaterNow = inWater ?? isInPond(this.controls.position.x, this.controls.position.z);
+    if (inWaterNow) {
+      this.audio.wade();
+      this.world.ambient.ripples.spawn(
+        this.controls.position.x + (Math.random() - 0.5) * 0.5,
+        this.controls.position.z + (Math.random() - 0.5) * 0.5,
+        { color: '#e8f2df', scale: 0.46, opacity: 0.32, life: 1.15 },
+      );
+    } else {
+      this.audio.step();
+    }
+  }
+
+  updateWaterState() {
+    if (!this.controls) return;
+    const inWater = isInPond(this.controls.position.x, this.controls.position.z);
+    if (inWater === this.lastInWater) return;
+    this.lastInWater = inWater;
+    this.ui.setSceneContext(inWater);
+    if (inWater) {
+      this.world.ambient.ripples.spawn(
+        this.controls.position.x,
+        this.controls.position.z,
+        { color: '#e8f2df', scale: 1.2, opacity: 0.45, life: 1.6 },
+      );
+      if (!this.hasShownWadeTip && this.state === 'playing') {
+        this.hasShownWadeTip = true;
+        this.audio.splash(0.22);
+        this.ui.showToast('已踏入鱼塘 · 水光及膝，鱼群就在脚边。', { duration: 2500 });
+      }
+    }
+  }
+
   updateTargetHints() {
     if (this.state !== 'playing' || this.netBusy) return;
     const target = this.world.fish.findTargetInView(this.world.camera, LAYOUT.netRange);
     if (target) {
       const distance = this.world.camera.position.distanceTo(target.root.position);
-      this.ui.setTargetInfo(`${target.species.name} · ${distance.toFixed(1)}m · 可撒网`, { ready: true });
+      const needed = this.world.fish.isNeeded(target);
+      this.ui.setTargetInfo(
+        `${target.species.name} · ${distance.toFixed(1)}m · ${needed ? '可撒网' : '额外可捕'}`,
+        { ready: true },
+      );
       return;
     }
     const nearest = this.world.fish.findNearestNeeded(this.world.camera);
@@ -772,7 +814,7 @@ export class Game {
         this.ui.setTargetInfo(`循着金圈 · ${nearest.fish.species.name} 最近 ${distance.toFixed(0)}m`, { ready: false });
       }
     } else {
-      this.ui.setTargetInfo('环顾水面，寻找今日鲜味', { ready: false });
+      this.ui.setTargetInfo('塘水清清 · 环顾水面寻找鱼影', { ready: false });
     }
   }
 
@@ -797,12 +839,9 @@ export class Game {
       return;
     }
     const distance = this.world.camera.position.distanceTo(fish.root.position);
-    let status = 'other';
-    if (this.world.fish.isNeeded(fish)) {
-      status = distance <= LAYOUT.netRange ? 'ready' : 'far';
-    } else if (this.world.fish.targetSpecies.has(fish.species.id)) {
-      status = 'done';
-    }
+    const inRange = distance <= LAYOUT.netRange;
+    const needed = this.world.fish.isNeeded(fish);
+    const status = needed ? (inRange ? 'ready' : 'far') : (inRange ? 'extra' : 'far');
     this.ui.showTooltip(fish, distance, this.hover.x, this.hover.y, status);
   }
 

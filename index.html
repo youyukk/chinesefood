@@ -59,15 +59,15 @@
           </div>
           <div class="landing-steps" aria-label="游戏玩法">
             <div><b>壹</b><span>领一道今日鲜味</span></div>
-            <div><b>贰</b><span>入塘捕捞所需食材</span></div>
+            <div><b>贰</b><span>涉水捕捞所见鱼获</span></div>
             <div><b>叁</b><span>限时备齐，送往灶房</span></div>
           </div>
         </div>
 
         <footer class="landing-footer">
           <p><span class="pulse-dot"></span>鱼塘已开 · 9 种水产 · 14 道鲜味</p>
-          <p class="landing-footer__hint desktop-only">轻点地面移动 · 拖拽环顾 · 点击鱼获撒网</p>
-          <p class="landing-footer__hint touch-only">轻点地面移动 · 滑动环顾 · 轻点鱼获撒网</p>
+          <p class="landing-footer__hint desktop-only">点击水面或岸上移动 · 拖拽环顾 · 所见鱼获皆可撒网</p>
+          <p class="landing-footer__hint touch-only">轻点水面或岸上移动 · 滑动环顾 · 所见鱼获皆可撒网</p>
         </footer>
         <span class="vertical-poem" aria-hidden="true">水暖鱼知</span>
       </main>
@@ -132,20 +132,21 @@
               <span class="quest-panel__eyebrow">备料清单</span>
               <strong><span id="questCaught">0</span><i>/</i><span id="questTotal">3</span> 件水灵鲜货</strong>
             </div>
+            <div class="quest-basket"><span>鱼篓</span><b id="basketCount">0</b></div>
           </div>
           <div id="ingredientRows" class="ingredient-rows"></div>
           <div class="quest-pantry">
             <span>灶房常备</span>
             <p id="pantryPreview">姜 · 葱 · 豉油</p>
           </div>
-          <p class="quest-panel__tip"><span></span>金色涟漪标出了今日所需的水产</p>
+          <p class="quest-panel__tip"><span></span>金圈标出今日所需 · 所见水产皆可入篓</p>
         </aside>
 
         <div class="catch-scene-label">
           <span class="lake-dot"></span>
-          <span>鱼塘 · 南栈桥</span>
+          <span id="sceneLocation">鱼塘 · 南岸</span>
           <i></i>
-          <span id="depthLabel">水深 2.4 尺</span>
+          <span id="depthLabel">晴天 · 微风</span>
         </div>
 
         <div class="reticle" aria-hidden="true">
@@ -156,8 +157,8 @@
         <div id="fishTooltip" class="fish-tooltip" aria-live="polite"></div>
 
         <div class="control-hint" id="controlHint">
-          <span class="desktop-only"><b>点击</b>地面移动<i></i><b>拖拽</b>环顾<i></i><b>点击鱼获</b>撒网</span>
-          <span class="touch-only"><b>轻点</b>地面移动<i></i><b>滑动</b>环顾<i></i><b>轻点鱼获</b>撒网</span>
+          <span class="desktop-only"><b>点击</b>水面或岸边移动<i></i><b>拖拽</b>环顾<i></i><b>点击鱼获</b>撒网</span>
+          <span class="touch-only"><b>轻点</b>水面或岸边移动<i></i><b>滑动</b>环顾<i></i><b>轻点鱼获</b>撒网</span>
           <button id="dismissHint" type="button" aria-label="收起操作提示">×</button>
         </div>
 
@@ -193,9 +194,9 @@
             <button id="helpClose" class="corner-close" type="button" aria-label="继续游戏">×</button>
           </div>
           <div class="help-steps">
-            <div><span>壹</span><h3>寻鲜</h3><p>备料清单里写着今日所需的水产，金色涟漪会标出它们的位置。靠近栈桥边缘，留意水面与鱼影。</p></div>
-            <div><span>贰</span><h3>撒网</h3><p>轻点或点击水中游动的鱼获，也可以按「撒网」。要等目标进入捕捞范围，网才能落到它头上。</p></div>
-            <div><span>叁</span><h3>入席</h3><p>在时辰用完之前集齐全部主料，系统会提示你前往灶房。滑动或拖拽转视角，点按地面移动。</p></div>
+            <div><span>壹</span><h3>寻鲜</h3><p>备料清单里写着今日所需的水产，金色涟漪会标出它们的位置。你可以直接从草岸走进浅塘，留意水面上的鱼影。</p></div>
+            <div><span>贰</span><h3>撒网</h3><p>轻点或点击水中游动的鱼获，也可以按「撒网」。所见水产都能入篓；金色涟漪标出的只是今日所需。要等目标进入捕捞范围，网才能落下。</p></div>
+            <div><span>叁</span><h3>入席</h3><p>在时辰用完之前集齐全部主料，系统会提示你前往灶房。滑动或拖拽转视角，点按水面或草地移动。</p></div>
           </div>
           <div class="help-extra">
             <span>桌面端快捷键</span>
@@ -249,7 +250,7 @@
           </div>
           <div class="fail-tip">
             <span class="seal seal--small">诀</span>
-            <p>先沿栈桥走近金色涟漪，等目标进入捕捞范围再撒网。点击屏幕右下角，也能自动捕捞视野里最近的水产。</p>
+            <p>先涉水或沿岸靠近金色涟漪，等目标进入捕捞范围再撒网。点击屏幕右下角，也能自动捕捞视野里最近的水产。</p>
           </div>
           <div class="result-actions">
             <button id="retryButton" class="brush-button" type="button"><span class="brush-button__ink"></span><span class="brush-button__text">再试一网</span><span class="brush-button__arrow">→</span></button>

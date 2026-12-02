@@ -50,30 +50,30 @@ const skyFragment = /* glsl */ `
     vec3 dir = normalize(vDirection);
     float h = clamp(dir.y, -0.2, 1.0);
 
-    vec3 zenith = vec3(0.12, 0.27, 0.30);
-    vec3 upper = vec3(0.35, 0.51, 0.49);
-    vec3 horizon = vec3(0.93, 0.58, 0.30);
-    vec3 mist = vec3(0.69, 0.73, 0.62);
+    vec3 zenith = vec3(0.08, 0.31, 0.66);
+    vec3 upper = vec3(0.31, 0.57, 0.82);
+    vec3 horizon = vec3(0.72, 0.85, 0.9);
+    vec3 mist = vec3(0.66, 0.79, 0.72);
 
-    vec3 col = mix(horizon, upper, smoothstep(-0.02, 0.32, h));
-    col = mix(col, zenith, smoothstep(0.24, 0.82, h));
+    vec3 col = mix(horizon, upper, smoothstep(-0.02, 0.34, h));
+    col = mix(col, zenith, smoothstep(0.26, 0.86, h));
     col = mix(mist, col, smoothstep(-0.16, 0.018, h));
 
     float azimuth = atan(dir.z, dir.x);
     vec2 cloudUv = vec2(azimuth * 1.9 + uTime * 0.0015, h * 7.2);
     float cloudNoise = fbm(cloudUv * vec2(0.92, 1.7) + vec2(1.2, 5.1));
     cloudNoise += fbm(cloudUv * vec2(2.2, 3.0) + vec2(8.3, 0.3)) * 0.28;
-    float band = smoothstep(0.015, 0.08, h) * (1.0 - smoothstep(0.18, 0.48, h));
-    float clouds = smoothstep(0.55, 0.77, cloudNoise * 0.78 + 0.13) * band;
+    float band = smoothstep(0.015, 0.095, h) * (1.0 - smoothstep(0.42, 0.7, h));
+    float clouds = smoothstep(0.51, 0.72, cloudNoise * 0.82 + 0.13) * band;
     clouds *= smoothstep(-0.35, 0.22, dir.x + 0.15);
-    col = mix(col, vec3(1.0, 0.88, 0.69), clouds * 0.42);
-    col = mix(col, vec3(0.55, 0.52, 0.43), clouds * smoothstep(0.11, 0.3, h) * 0.3);
+    col = mix(col, vec3(1.0, 0.99, 0.95), clouds * 0.8);
+    col = mix(col, vec3(0.58, 0.66, 0.72), clouds * smoothstep(0.16, 0.42, h) * 0.22);
 
     float sunDot = max(dot(dir, uSunDirection), 0.0);
-    float halo = pow(sunDot, 5.0) * 0.38 + pow(sunDot, 18.0) * 0.36 + pow(sunDot, 130.0) * 0.72;
-    col += vec3(1.0, 0.57, 0.22) * halo;
-    float disc = smoothstep(0.99935, 0.99983, sunDot);
-    col = mix(col, vec3(1.0, 0.82, 0.55), disc);
+    float halo = pow(sunDot, 7.0) * 0.22 + pow(sunDot, 26.0) * 0.3 + pow(sunDot, 160.0) * 0.55;
+    col += vec3(1.0, 0.84, 0.55) * halo;
+    float disc = smoothstep(0.99955, 0.99986, sunDot);
+    col = mix(col, vec3(1.0, 0.96, 0.82), disc);
 
     // 天光里极淡的暖灰颗粒，避免大面积渐变出现色带
     float grain = hash21(gl_FragCoord.xy + uTime * 0.01);
@@ -179,6 +179,7 @@ export function createSky() {
     depthWrite: false,
     depthTest: false,
     fog: false,
+    toneMapped: false,
   });
   const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(320, 40, 24), skyMaterial);
   skyMesh.renderOrder = -100;
@@ -191,10 +192,10 @@ export function createSky() {
   glowCanvas.height = 256;
   const ctx = glowCanvas.getContext('2d');
   const grd = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-  grd.addColorStop(0, 'rgba(255,240,201,.9)');
-  grd.addColorStop(0.08, 'rgba(255,224,170,.55)');
-  grd.addColorStop(0.32, 'rgba(255,198,124,.16)');
-  grd.addColorStop(1, 'rgba(255,198,124,0)');
+  grd.addColorStop(0, 'rgba(255,251,225,.8)');
+  grd.addColorStop(0.08, 'rgba(255,241,190,.36)');
+  grd.addColorStop(0.32, 'rgba(255,227,159,.1)');
+  grd.addColorStop(1, 'rgba(255,227,159,0)');
   ctx.fillStyle = grd;
   ctx.fillRect(0, 0, 256, 256);
   const glowTexture = new THREE.CanvasTexture(glowCanvas);
@@ -205,28 +206,28 @@ export function createSky() {
     transparent: true,
     depthWrite: false,
     depthTest: true,
-    opacity: 0.85,
+    opacity: 0.6,
     fog: false,
   }));
-  sunSprite.scale.set(118, 118, 1);
+  sunSprite.scale.set(92, 92, 1);
   group.add(sunSprite);
 
   const mountains = new THREE.Group();
   mountains.name = 'mountains';
-  mountains.add(mountainRing({ radius: 232, baseHeight: 9, peaks: 38, color: '#8fa39a', seed: 2, opacity: 0.64 }));
-  mountains.add(mountainRing({ radius: 176, baseHeight: 7, peaks: 33, color: '#6d887e', seed: 5, opacity: 0.72 }));
-  mountains.add(mountainRing({ radius: 122, baseHeight: 4, peaks: 23, color: '#4d675b', seed: 8, opacity: 0.82 }));
+  mountains.add(mountainRing({ radius: 232, baseHeight: 9, peaks: 38, color: '#9fc0b4', seed: 2, opacity: 0.52 }));
+  mountains.add(mountainRing({ radius: 176, baseHeight: 7, peaks: 33, color: '#83aa95', seed: 5, opacity: 0.64 }));
+  mountains.add(mountainRing({ radius: 122, baseHeight: 4, peaks: 23, color: '#608a72', seed: 8, opacity: 0.76 }));
   group.add(mountains);
 
   const clouds = new THREE.Group();
   clouds.name = 'clouds';
   const cloudTexture = createCloudTexture();
   const cloudData = [
-    [-90, 38, -150, 95, 35, 0.38],
-    [80, 48, -180, 130, 46, 0.3],
-    [160, 32, -100, 80, 30, 0.24],
-    [-170, 28, -40, 100, 36, 0.2],
-    [40, 58, -210, 140, 50, 0.26],
+    [-90, 50, -150, 110, 38, 0.5],
+    [80, 64, -180, 145, 48, 0.42],
+    [160, 42, -100, 90, 33, 0.32],
+    [-170, 40, -40, 100, 36, 0.26],
+    [40, 76, -210, 150, 52, 0.34],
   ];
   for (const [x, y, z, sx, sy, opacity] of cloudData) {
     const mat = new THREE.SpriteMaterial({
@@ -236,7 +237,7 @@ export function createSky() {
       depthWrite: false,
       depthTest: true,
       fog: false,
-      color: new THREE.Color('#fff1d8'),
+      color: new THREE.Color('#ffffff'),
     });
     const sprite = new THREE.Sprite(mat);
     sprite.position.set(x, y, z);

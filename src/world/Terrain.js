@@ -8,20 +8,15 @@ import {
   createSandTexture,
   smoothstep,
 } from '../utils.js';
-
-export function bedHeightAt(x, z) {
-  const r = Math.sqrt((x / LAYOUT.pond.rx) ** 2 + (z / LAYOUT.pond.rz) ** 2);
-  const bowl = 1 - smoothstep(0.06, 1, Math.min(r, 1));
-  return -2.18 - bowl * 1.18;
-}
+import { groundHeightAt, pondBedHeightAt } from './terrainMath.js';
 
 function createGroundRing() {
-  const segments = 192;
-  const rings = 30;
-  const innerRx = LAYOUT.pond.rx + 0.2;
-  const innerRz = LAYOUT.pond.rz + 0.2;
-  const outerRx = 165;
-  const outerRz = 130;
+  const segments = 200;
+  const rings = 38;
+  const innerRx = LAYOUT.pond.rx;
+  const innerRz = LAYOUT.pond.rz;
+  const outerRx = 168;
+  const outerRz = 132;
   const positions = [];
   const colors = [];
   const uvs = [];
@@ -29,34 +24,35 @@ function createGroundRing() {
   const rng = new SeededRandom(0x0f1e2d3c);
 
   for (let ri = 0; ri <= rings; ri += 1) {
-    const t = Math.pow(ri / rings, 1.6);
+    const t = Math.pow(ri / rings, 1.72);
     for (let si = 0; si < segments; si += 1) {
       const angle = (si / segments) * PI2;
-      const jitter = nearEdgeNoise(angle, ri);
       const rx = innerRx + (outerRx - innerRx) * t;
       const rz = innerRz + (outerRz - innerRz) * t;
-      const x = Math.cos(angle) * rx * jitter;
-      const z = Math.sin(angle) * rz * jitter;
+      const x = Math.cos(angle) * rx;
+      const z = Math.sin(angle) * rz;
 
       const outerR = Math.sqrt((x / LAYOUT.outer.rx) ** 2 + (z / LAYOUT.outer.rz) ** 2);
       const hillRamp = smoothstep(1.0, 1.8, outerR);
-      const hill =
-        Math.sin(angle * 3.1 + 0.8) * 2.1 +
-        Math.sin(x * 0.05 + z * 0.035) * 1.4 +
+      const hills =
+        Math.sin(angle * 3.1 + 0.8) * 2.3 +
+        Math.sin(x * 0.05 + z * 0.035) * 1.5 +
         Math.sin(angle * 8.2 - 1.6) * 0.7;
-      const edgeRipple = ri < 3 ? Math.sin(angle * 12 + ri) * 0.012 : 0;
-      const y = LAYOUT.walkY + hillRamp * (hill + 2.4) + edgeRipple;
+      const y = groundHeightAt(x, z) + hillRamp * (hills + 2.0);
 
       positions.push(x, y, z);
       uvs.push(x / 210 + 0.5, z / 210 + 0.5);
 
-      const soil = smoothstep(0.0, 0.06, t) * 0.55 + rng.range(-0.08, 0.08);
-      const top = smoothstep(0.4, 1.0, t);
-      const base = new THREE.Color('#8d9a70');
-      const moss = new THREE.Color('#667953');
-      const sand = new THREE.Color('#a99f82');
-      const color = base.clone().lerp(moss, top * 0.52 + rng.range(-0.05, 0.09));
-      color.lerp(sand, Math.max(0, 0.34 - soil * 0.8));
+      const pondR = Math.sqrt((x / innerRx) ** 2 + (z / innerRz) ** 2);
+      const shore = 1 - smoothstep(1.02, 1.2, pondR);
+      const mossy = smoothstep(1.18, 1.7, pondR);
+      const base = new THREE.Color('#b3c386');
+      const grass = new THREE.Color('#7f9b66');
+      const sand = new THREE.Color('#d1c399');
+      const mud = new THREE.Color('#8f8b6c');
+      const color = base.clone().lerp(grass, mossy * 0.58 + rng.range(-0.07, 0.1));
+      color.lerp(sand, shore * 0.76);
+      color.lerp(mud, Math.max(0, 0.16 - shore * 0.4));
       colors.push(color.r, color.g, color.b);
     }
   }
@@ -81,15 +77,9 @@ function createGroundRing() {
   return geometry;
 }
 
-function nearEdgeNoise(angle, ring) {
-  if (ring >= 3) return 1;
-  const a = 0.012 + ring * 0.005;
-  return 1 + Math.sin(angle * 9.1) * a + Math.sin(angle * 17.3 + 1.2) * a * 0.55;
-}
-
 function createPondBedGeometry() {
-  const segments = 128;
-  const rings = 28;
+  const segments = 144;
+  const rings = 32;
   const positions = [];
   const uvs = [];
   const indices = [];
@@ -100,7 +90,7 @@ function createPondBedGeometry() {
       const angle = (si / segments) * PI2;
       const x = Math.cos(angle) * LAYOUT.pond.rx * t;
       const z = Math.sin(angle) * LAYOUT.pond.rz * t;
-      positions.push(x, bedHeightAt(x, z), z);
+      positions.push(x, pondBedHeightAt(x, z), z);
       uvs.push(x / 55 + 0.5, z / 38 + 0.5);
     }
   }
@@ -128,11 +118,11 @@ function createBankRocks() {
   const geo = new THREE.DodecahedronGeometry(1, 0);
   const mat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
-    roughness: 0.96,
+    roughness: 0.94,
     metalness: 0.02,
     flatShading: true,
   });
-  const count = 220;
+  const count = 185;
   const mesh = new THREE.InstancedMesh(geo, mat, count);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -140,80 +130,27 @@ function createBankRocks() {
   const color = new THREE.Color();
 
   for (let i = 0; i < count; i += 1) {
-    const angle = (i / count) * PI2 + rng.range(-0.025, 0.025);
-    const outer = i % 4 === 0;
-    const rx = LAYOUT.pond.rx + (outer ? 0.75 : 0.15) + rng.range(-0.18, 0.23);
-    const rz = LAYOUT.pond.rz + (outer ? 0.75 : 0.15) + rng.range(-0.18, 0.23);
-    const x = Math.cos(angle) * rx;
-    const z = Math.sin(angle) * rz;
-    dummy.position.set(x, LAYOUT.walkY - 0.22 + rng.range(-0.06, 0.02), z);
-    dummy.rotation.set(rng.range(-0.6, 0.6), rng.range(0, PI2), rng.range(-0.4, 0.4));
-    const size = rng.range(0.18, 0.56) * (i % 7 === 0 ? 1.45 : 1);
-    dummy.scale.set(size * rng.range(0.9, 1.8), size * rng.range(0.55, 1.1), size * rng.range(0.9, 1.5));
+    const angle = (i / count) * PI2 + rng.range(-0.045, 0.045);
+    const radiusFactor = rng.next() < 0.25 ? rng.range(0.94, 0.99) : rng.range(1.005, 1.095);
+    const x = Math.cos(angle) * LAYOUT.pond.rx * radiusFactor;
+    const z = Math.sin(angle) * LAYOUT.pond.rz * radiusFactor;
+    const size = rng.range(0.14, 0.48) * (i % 9 === 0 ? 1.8 : 1);
+    const groundY = groundHeightAt(x, z);
+    dummy.position.set(x, groundY + size * 0.2, z);
+    dummy.rotation.set(rng.range(-0.4, 0.4), rng.range(0, PI2), rng.range(-0.3, 0.3));
+    dummy.scale.set(
+      size * rng.range(1.0, 1.9),
+      size * rng.range(0.5, 1.05),
+      size * rng.range(1.0, 1.7),
+    );
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
-    const mossy = rng.next() > 0.55;
-    color.set(mossy ? '#737c61' : '#939081').offsetHSL(rng.range(-0.025, 0.025), rng.range(-0.05, 0.03), rng.range(-0.08, 0.07));
+    color.set(rng.next() > 0.45 ? '#8f9580' : '#a3a48c').offsetHSL(rng.range(-0.025, 0.03), rng.range(-0.06, 0.03), rng.range(-0.05, 0.1));
     mesh.setColorAt(i, color);
   }
   mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   mesh.name = 'bank-rocks';
-  return mesh;
-}
-
-function createStonePath() {
-  const rng = new SeededRandom(0xc0ffee);
-  const geo = new THREE.CylinderGeometry(0.48, 0.56, 0.06, 7);
-  geo.rotateY(0.3);
-  const mat = new THREE.MeshStandardMaterial({
-    color: '#ffffff',
-    roughness: 0.93,
-    metalness: 0.01,
-    flatShading: true,
-  });
-  const count = 78;
-  const mesh = new THREE.InstancedMesh(geo, mat, count);
-  mesh.receiveShadow = true;
-  const dummy = new THREE.Object3D();
-  const color = new THREE.Color();
-  let index = 0;
-
-  // 一条沿塘的碎石路，不是硬铺装，走起来更像山野。
-  for (let i = 0; i < 62; i += 1) {
-    const angle = (i / 62) * PI2 + rng.range(-0.018, 0.018);
-    const rx = LAYOUT.pond.rx + 2.8 + Math.sin(angle * 3.0) * 0.5 + rng.range(-0.22, 0.22);
-    const rz = LAYOUT.pond.rz + 2.8 + Math.sin(angle * 2.7) * 0.4 + rng.range(-0.22, 0.22);
-    const x = Math.cos(angle) * rx;
-    const z = Math.sin(angle) * rz;
-    dummy.position.set(x, LAYOUT.walkY + 0.018, z);
-    dummy.rotation.set(0, rng.range(0, PI2), 0);
-    dummy.scale.set(rng.range(0.55, 1.05), rng.range(0.6, 1.2), rng.range(0.55, 1));
-    dummy.updateMatrix();
-    mesh.setMatrixAt(index, dummy.matrix);
-    color.set('#918f7f').offsetHSL(rng.range(-0.02, 0.02), rng.range(-0.04, 0.02), rng.range(-0.06, 0.08));
-    mesh.setColorAt(index, color);
-    index += 1;
-  }
-
-  // 南侧码头入口再加几块大石阶
-  for (let i = 0; i < 16; i += 1) {
-    const z = 29.2 + Math.floor(i / 4) * 0.9;
-    const x = -3.6 + (i % 4) * 2.4 + rng.range(-0.25, 0.25);
-    dummy.position.set(x, LAYOUT.walkY + 0.02, z);
-    dummy.rotation.set(0, rng.range(-0.5, 0.5), 0);
-    dummy.scale.set(rng.range(0.8, 1.25), rng.range(0.6, 1.2), rng.range(0.8, 1.25));
-    dummy.updateMatrix();
-    mesh.setMatrixAt(index, dummy.matrix);
-    color.set('#939080').offsetHSL(0, rng.range(-0.02, 0.03), rng.range(-0.05, 0.06));
-    mesh.setColorAt(index, color);
-    index += 1;
-  }
-
-  mesh.count = index;
-  mesh.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  mesh.name = 'stone-path';
   return mesh;
 }
 
@@ -225,24 +162,26 @@ export function createTerrain() {
   const groundMaterial = new THREE.MeshStandardMaterial({
     map: groundTexture,
     vertexColors: true,
-    color: '#d2d0b1',
-    roughness: 0.98,
+    color: '#ffffff',
+    roughness: 0.96,
     metalness: 0,
   });
   const ground = new THREE.Mesh(createGroundRing(), groundMaterial);
   ground.receiveShadow = true;
+  ground.name = 'grassy-shore';
   group.add(ground);
 
   const sandTexture = createSandTexture();
   const bedMaterial = new THREE.MeshStandardMaterial({
     map: sandTexture,
-    color: '#7b7659',
+    color: '#82846b',
     roughness: 1,
     metalness: 0,
   });
   const bedGeometry = createPondBedGeometry();
   const bed = new THREE.Mesh(bedGeometry, bedMaterial);
   bed.receiveShadow = true;
+  bed.name = 'pond-bed';
   group.add(bed);
 
   const causticGeometry = bedGeometry.clone();
@@ -250,24 +189,22 @@ export function createTerrain() {
   const causticMaterial = new THREE.MeshBasicMaterial({
     map: causticTexture,
     transparent: true,
-    opacity: 0.26,
+    opacity: 0.06,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
-    color: '#dce8ca',
+    color: '#e8f0d4',
   });
   const caustics = new THREE.Mesh(causticGeometry, causticMaterial);
-  caustics.position.y = 0.035;
+  caustics.position.y = 0.025;
   caustics.renderOrder = 1;
   group.add(caustics);
 
   group.add(createBankRocks());
-  group.add(createStonePath());
 
   return {
     group,
     bed,
-    bedHeightAt,
     update(time) {
       causticTexture.offset.x = Math.sin(time * 0.012) * 0.08 + time * 0.004;
       causticTexture.offset.y = Math.cos(time * 0.01) * 0.06 + time * 0.003;

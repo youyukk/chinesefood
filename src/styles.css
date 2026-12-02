@@ -89,7 +89,7 @@ a:focus-visible {
 
 #game-canvas {
   position: fixed;
-  filter: saturate(1.08) contrast(1.035);
+  filter: saturate(1.13) contrast(1.045);
   inset: 0;
   display: block;
   width: 100%;
@@ -104,8 +104,8 @@ a:focus-visible {
   z-index: 2;
   pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(7, 20, 17, 0.28) 0%, transparent 22%, transparent 64%, rgba(5, 15, 13, 0.32) 100%),
-    radial-gradient(ellipse at 80% 30%, transparent 28%, rgba(6, 18, 16, 0.12) 72%, rgba(4, 12, 11, 0.32) 100%);
+    linear-gradient(180deg, rgba(7, 20, 17, 0.18) 0%, transparent 20%, transparent 66%, rgba(5, 15, 13, 0.26) 100%),
+    radial-gradient(ellipse at 80% 30%, transparent 32%, rgba(6, 18, 16, 0.08) 74%, rgba(4, 12, 11, 0.24) 100%);
 }
 
 .film-grain {
@@ -1634,7 +1634,7 @@ a:focus-visible {
   border-bottom: 1px solid rgba(220, 195, 141, 0.14);
 }
 
-.quest-panel__head > div:last-child {
+.quest-panel__head > div:nth-child(2) {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1658,6 +1658,29 @@ a:focus-visible {
   margin: 0 3px;
   color: rgba(235, 221, 193, 0.3);
   font-style: normal;
+}
+
+.quest-basket {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-left: auto;
+  padding-left: 10px;
+  color: rgba(230, 216, 184, 0.32);
+  white-space: nowrap;
+  border-left: 1px solid rgba(220, 195, 141, 0.12);
+}
+
+.quest-basket span {
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.quest-basket b {
+  color: var(--gold-light);
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 400;
 }
 
 .ingredient-rows {
@@ -3191,6 +3214,14 @@ a:focus-visible {
     padding-bottom: 8px;
   }
 
+  .quest-basket {
+    padding-left: 7px;
+  }
+
+  .quest-basket b {
+    font-size: 14px;
+  }
+
   .quest-panel__head .seal {
     width: 27px;
     height: 27px;
@@ -3270,14 +3301,20 @@ a:focus-visible {
   }
 
   .control-hint {
-    bottom: max(86px, calc(env(safe-area-inset-bottom) + 76px));
-    max-width: calc(100vw - 160px);
+    left: max(16px, env(safe-area-inset-left));
+    bottom: max(158px, calc(env(safe-area-inset-bottom) + 148px));
+    max-width: 245px;
     padding: 7px 10px;
+    transform: none;
     font-size: 8px;
     white-space: normal;
     line-height: 1.7;
-    text-align: center;
+    text-align: left;
     letter-spacing: 0.01em;
+  }
+
+  .control-hint.is-dismissed {
+    transform: translateY(6px);
   }
 
   .control-hint i {
@@ -4059,4 +4096,15 @@ a:focus-visible {
     max-width: 100%;
     text-align: left;
   }
+}
+
+
+.result-catch-chip.is-extra {
+  border-style: dashed;
+  color: rgba(94, 105, 89, 0.72);
+}
+
+.result-catch-chip.is-extra > span {
+  border-style: dashed;
+  opacity: 0.75;
 }

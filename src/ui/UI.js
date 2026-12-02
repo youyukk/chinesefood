@@ -38,6 +38,7 @@ export class UI {
       timerBar: $('#timerBar'),
       questCaught: $('#questCaught'),
       questTotal: $('#questTotal'),
+      basketCount: $('#basketCount'),
       ingredientRows: $('#ingredientRows'),
       pantryPreview: $('#pantryPreview'),
       soundToggle: $('#soundToggle'),
@@ -71,6 +72,8 @@ export class UI {
       retryButton: $('#retryButton'),
       failHome: $('#failHome'),
       sceneFade: $('#sceneFade'),
+      sceneLocation: $('#sceneLocation'),
+      depthLabel: $('#depthLabel'),
     };
     this.currentRecipe = null;
     this.requirements = [];
@@ -267,6 +270,7 @@ export class UI {
     this.el.pantryPreview.textContent = pantry.slice(0, 4).join(' · ') + (pantry.length > 4 ? ' 等' : '');
 
     this.refreshInventory(false);
+    if (this.el.basketCount) this.el.basketCount.textContent = '0';
     this.el.timerValue.textContent = formatTime(recipe.timeLimit);
     this.el.timerBar.style.width = '100%';
     this.el.timerPill.classList.remove('is-urgent');
@@ -311,6 +315,15 @@ export class UI {
     return { caughtTotal, requiredTotal };
   }
 
+  updateBasketCount(count) {
+    if (this.el.basketCount) this.el.basketCount.textContent = String(count);
+  }
+
+  setSceneContext(inWater) {
+    if (this.el.sceneLocation) this.el.sceneLocation.textContent = inWater ? '塘中 · 浅水' : '鱼塘 · 南岸';
+    if (this.el.depthLabel) this.el.depthLabel.textContent = inWater ? '水光及膝 · 晴' : '晴天 · 微风';
+  }
+
   flashIngredient(species) {
     const row = this.rows.get(species);
     if (!row) return;
@@ -349,9 +362,9 @@ export class UI {
       ? '可撒网'
       : status === 'far'
         ? '再靠近些'
-        : status === 'done'
-          ? '今日已备够'
-          : '非今日所需';
+        : status === 'extra'
+          ? '额外可入篓'
+          : '可入篓';
     this.el.fishTooltip.innerHTML = `
       <strong>${species.name}</strong>
       <span>${species.habitat} · ${distance.toFixed(1)}m · <b class="${statusClass}">${verdict}</b></span>
@@ -400,7 +413,7 @@ export class UI {
     this.toastTimers.add(timer);
   }
 
-  showCatchBurst(species, screenX, screenY) {
+  showCatchBurst(species, screenX, screenY, isExtra = false) {
     const burst = document.createElement('div');
     burst.className = 'catch-burst';
     const x = Math.min(window.innerWidth - 30, Math.max(30, screenX || window.innerWidth / 2));
@@ -410,16 +423,16 @@ export class UI {
     burst.innerHTML = `
       <span class="catch-burst__ring"></span>
       <span class="catch-burst__char">${species.char}</span>
-      <span class="catch-burst__label">${species.name} <em>+1</em></span>
+      <span class="catch-burst__label">${species.name} <em>${isExtra ? '额外 +1' : '+1'}</em></span>
     `;
     document.body.appendChild(burst);
     window.setTimeout(() => burst.remove(), 1100);
   }
 
-  showCatchFeed(species) {
+  showCatchFeed(species, isExtra = false) {
     const item = document.createElement('div');
     item.className = 'catch-feed__item';
-    item.innerHTML = `<span>${species.char}</span>${species.name} 入篓 <em>+1</em>`;
+    item.innerHTML = `<span>${species.char}</span>${species.name} ${isExtra ? '额外入篓' : '入篓'} <em>+1</em>`;
     this.el.catchFeed.appendChild(item);
     while (this.el.catchFeed.children.length > 4) {
       this.el.catchFeed.firstElementChild?.remove();
@@ -454,17 +467,33 @@ export class UI {
 
   showResult({ recipe, elapsed, inventory, grade }) {
     const requirements = catchRequirements(recipe);
-    const total = requirements.reduce((sum, req) => sum + req.count, 0);
+    const requiredIds = new Set(requirements.map((req) => req.species));
+    const caughtEntries = Object.entries(inventory).filter(([, count]) => count > 0);
+    const total = caughtEntries.reduce((sum, [, count]) => sum + count, 0);
     this.el.resultLead.textContent = `一篓水灵鲜货已经备好。今日这味「${recipe.name}」，只差灶上那一把火。`;
     this.el.resultTime.textContent = formatTime(Math.max(0, elapsed));
     this.el.resultCatch.textContent = `${total} 件`;
     this.el.resultGrade.textContent = grade;
     this.el.resultDishName.textContent = recipe.name;
-    this.el.resultCatches.innerHTML = requirements.map((req) => {
+    const chips = [];
+    for (const req of requirements) {
       const species = SPECIES[req.species];
-      const count = inventory[req.species] || req.count;
-      return `<span class="result-catch-chip"><span>${species.char}</span>${species.name} × ${Math.min(count, req.count)}</span>`;
-    }).join('');
+      const caught = inventory[req.species] || req.count;
+      const count = Math.min(caught, req.count);
+      chips.push(`<span class="result-catch-chip"><span>${species.char}</span>${species.name} × ${count}</span>`);
+      // 同一种水产多捞了也算额外渔获，不能只显示今日所需的份额。
+      const surplus = caught - req.count;
+      if (surplus > 0) {
+        chips.push(`<span class="result-catch-chip is-extra"><span>${species.char}</span>额外 · ${species.name} × ${surplus}</span>`);
+      }
+    }
+    for (const [speciesId, count] of caughtEntries) {
+      if (requiredIds.has(speciesId)) continue;
+      const species = SPECIES[speciesId];
+      if (!species) continue;
+      chips.push(`<span class="result-catch-chip is-extra"><span>${species.char}</span>额外 · ${species.name} × ${count}</span>`);
+    }
+    this.el.resultCatches.innerHTML = chips.join('');
     this.el.resultSteps.innerHTML = recipe.steps.map((step) => `<li>${step}</li>`).join('');
     this.el.resultScreen.classList.remove('is-inactive');
     this.el.resultScreen.setAttribute('aria-hidden', 'false');

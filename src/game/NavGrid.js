@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LAYOUT, isOnDock, isInPond } from '../world/layout.js';
+import { LAYOUT } from '../world/layout.js';
 
 class MinHeap {
   constructor() {
@@ -45,8 +45,9 @@ class MinHeap {
 }
 
 /**
- * 鱼塘不是一整块平地：水不能走，栈桥可以走。
- * 以 1m 的网格做 A*，再对路径做视线拉直，得到自然的绕塘路线。
+ * 鱼塘是一整片可以涉水的浅塘，池岸也可以自由行走；
+ * 只有塘外的树林边界和树干是不可穿越的。
+ * 以 1m 的网格做 A*，再对路径做视线拉直，得到自然的涉水路线。
  */
 export class NavGrid {
   constructor() {
@@ -79,14 +80,9 @@ export class NavGrid {
   }
 
   isWalkable(x, z) {
-    if (Math.abs(x) > LAYOUT.outer.rx + 7 || Math.abs(z) > LAYOUT.outer.rz + 7) return false;
-    // 陆地：鱼塘外的一圈
-    const margin = LAYOUT.shoreMargin;
-    const outsidePond = (x * x) / ((LAYOUT.pond.rx + margin) ** 2) + (z * z) / ((LAYOUT.pond.rz + margin) ** 2) >= 1;
+    // 整个浅水鱼塘和南岸草地都可以落脚。
     const insideOuter = (x * x) / (LAYOUT.outer.rx ** 2) + (z * z) / (LAYOUT.outer.rz ** 2) <= 1;
-    const onLand = outsidePond && insideOuter;
-    const onDock = isOnDock(x, z, 0.26);
-    if (!onLand && !onDock) return false;
+    if (!insideOuter) return false;
 
     for (const blocker of LAYOUT.navBlockers) {
       const dx = (x - blocker.x) / blocker.rx;
@@ -195,7 +191,7 @@ export class NavGrid {
         const nx = current.ix + dx;
         const nz = current.iz + dz;
         if (!this.isWalkableIndex(nx, nz)) continue;
-        // 不允许斜着切过水面拐角
+        // 不允许斜着切过树干拐角
         if (dx !== 0 && dz !== 0) {
           if (!this.isWalkableIndex(current.ix + dx, current.iz) || !this.isWalkableIndex(current.ix, current.iz + dz)) continue;
         }
@@ -258,14 +254,4 @@ export class NavGrid {
     return points;
   }
 
-  /** 点击水面时，找最近的可站立点，给玩家一个友好的提示。 */
-  nearestShore(x, z) {
-    if (!isInPond(x, z, 0.4)) return null;
-    const angle = Math.atan2(z / LAYOUT.pond.rz, x / LAYOUT.pond.rx);
-    const rx = LAYOUT.pond.rx + LAYOUT.shoreMargin + 0.6;
-    const rz = LAYOUT.pond.rz + LAYOUT.shoreMargin + 0.6;
-    const sx = Math.cos(angle) * rx;
-    const sz = Math.sin(angle) * rz;
-    return this.isWalkable(sx, sz) ? { x: sx, z: sz } : null;
-  }
 }
