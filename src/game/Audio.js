@@ -209,17 +209,6 @@ export class AudioEngine {
     this.noiseBurst({ duration: 0.06, gain: 0.018, from: 2200, to: 900, q: 0.5 });
   }
 
-  step() {
-    if (!this.ctx || !this.enabled) return;
-    this.noiseBurst({ duration: 0.11, gain: 0.024, from: 260, to: 110, q: 0.4, type: 'lowpass' });
-  }
-
-  wade() {
-    if (!this.ctx || !this.enabled) return;
-    this.noiseBurst({ duration: 0.22, gain: 0.035, from: 1500, to: 380, q: 0.4 });
-    this.noiseBurst({ duration: 0.32, gain: 0.012, from: 620, to: 160, q: 0.5 });
-  }
-
   cast() {
     if (!this.ctx || !this.enabled) return;
     this.noiseBurst({ duration: 0.35, gain: 0.035, from: 320, to: 1900, q: 0.3 });

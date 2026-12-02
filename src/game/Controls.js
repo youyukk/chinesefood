@@ -3,6 +3,8 @@ import { LAYOUT, isInPond } from '../world/layout.js';
 import { groundHeightAt, walkSurfaceHeightAt } from '../world/terrainMath.js';
 import { clamp, dampAngle, damp } from '../utils.js';
 
+const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
+
 /**
  * 第一人称点地移动。
  * 桌面端与手机共用一套逻辑：轻点地面走路，按住拖动环顾。
@@ -38,6 +40,18 @@ export class PlayerControls {
     this.justLookedAt = 0;
     this.walkTarget = null;
     this.destination = null;
+    // 键盘与虚拟摇杆的移动输入；摇杆的 z 正方向是向前。
+    this.keys = new Set();
+    this.keyMove = { x: 0, z: 0 };
+    this.joystickMove = { x: 0, z: 0 };
+    this.inputActive = false;
+    // 多指缩放视野（双指捏合）。
+    this.touchPointers = new Map();
+    this.pinching = false;
+    this.pinchStartDistance = 0;
+    this.pinchStartZoom = 1;
+    this.zoomMin = 0.7;
+    this.zoomMax = 2.2;
 
     this.camera.rotation.order = 'YXZ';
     this.raycaster = new THREE.Raycaster();
@@ -49,8 +63,18 @@ export class PlayerControls {
   bindEvents() {
     this.onPointerDown = (event) => {
       if (!this.enabled) return;
+      if (event.pointerType === 'touch') {
+        this.touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (this.touchPointers.size >= 2) {
+          this.beginPinch();
+          this.pointerDown = false;
+          this.dragging = false;
+          this.pointerId = null;
+          return;
+        }
+      }
       if (event.pointerType === 'mouse' && event.button !== 0) return;
-      if (this.dragging) return;
+      if (this.dragging && event.pointerType === 'mouse') return;
       this.pointerDown = true;
       this.dragging = false;
       this.pointerId = event.pointerId;
@@ -67,6 +91,15 @@ export class PlayerControls {
       this.clientPointer.x = event.clientX;
       this.clientPointer.y = event.clientY;
       this.updateNdc(event.clientX, event.clientY);
+      if (event.pointerType === 'touch' && this.touchPointers.has(event.pointerId)) {
+        const pointer = this.touchPointers.get(event.pointerId);
+        pointer.x = event.clientX;
+        pointer.y = event.clientY;
+      }
+      if (this.pinching) {
+        this.updatePinch();
+        return;
+      }
       if (!this.enabled) return;
       if (!this.pointerDown || event.pointerId !== this.pointerId) {
         if (event.pointerType === 'mouse') {
@@ -85,11 +118,12 @@ export class PlayerControls {
       }
       if (this.dragging) {
         const sensitivity = event.pointerType === 'touch' ? 0.0042 : 0.0031;
-        // 鼠标水平拖拽采用反向操控：向左拖，视野转向右侧。
+        // 鼠标横向和纵向都采用反向操控：往哪里拖，镜头朝向就转到相反一侧。
         // 触屏保留直接拖拽手感，避免手机上出现反直觉的方向。
         const horizontalSign = event.pointerType === 'mouse' ? 1 : -1;
+        const verticalSign = event.pointerType === 'mouse' ? 1 : -1;
         this.yaw += dx * sensitivity * horizontalSign;
-        this.pitch = clamp(this.pitch - dy * sensitivity * 0.82, -1.18, 0.72);
+        this.pitch = clamp(this.pitch + dy * sensitivity * 0.82 * verticalSign, -1.18, 0.72);
         this.justLookedAt = 0.32;
         this.callbacks.onLook?.();
       }
@@ -98,8 +132,20 @@ export class PlayerControls {
     };
 
     this.onPointerUp = (event) => {
+      if (event.pointerType === 'touch') this.touchPointers.delete(event.pointerId);
+      if (this.pinching) {
+        if (this.touchPointers.size < 2) {
+          this.pinching = false;
+          this.pointerDown = false;
+          this.dragging = false;
+          this.pointerId = null;
+        }
+        return;
+      }
       if (!this.enabled) {
         this.pointerDown = false;
+        this.dragging = false;
+        this.pointerId = null;
         return;
       }
       if (!this.pointerDown || event.pointerId !== this.pointerId) return;
@@ -119,7 +165,9 @@ export class PlayerControls {
       }
     };
 
-    this.onPointerCancel = () => {
+    this.onPointerCancel = (event) => {
+      if (event?.pointerType === 'touch') this.touchPointers.delete(event.pointerId);
+      if (this.pinching && this.touchPointers.size < 2) this.pinching = false;
       this.pointerDown = false;
       this.dragging = false;
       this.pointerId = null;
@@ -135,6 +183,59 @@ export class PlayerControls {
     this.canvas.addEventListener('pointercancel', this.onPointerCancel);
     this.canvas.addEventListener('pointerleave', this.onPointerLeave);
     this.canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+
+    this.onKeyDown = (event) => {
+      if (!this.enabled) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = event.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || event.target?.isContentEditable) return;
+      if (!MOVE_KEYS.has(event.code)) return;
+      event.preventDefault();
+      this.keys.add(event.code);
+      this.syncKeyboardMove();
+    };
+    this.onKeyUp = (event) => {
+      if (!MOVE_KEYS.has(event.code)) return;
+      this.keys.delete(event.code);
+      this.syncKeyboardMove();
+    };
+    this.onWindowBlur = () => {
+      this.keys.clear();
+      this.keyMove.x = 0;
+      this.keyMove.z = 0;
+      this.joystickMove.x = 0;
+      this.joystickMove.z = 0;
+      this.touchPointers.clear();
+      this.pinching = false;
+    };
+    this.onWheel = (event) => {
+      if (!this.enabled) return;
+      event.preventDefault();
+      const factor = Math.exp(-event.deltaY * 0.0014);
+      this.setZoom(this.camera.zoom * factor);
+    };
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onWindowBlur);
+    this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
+  }
+
+  syncKeyboardMove() {
+    this.keyMove.x = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0);
+    this.keyMove.z = (this.keys.has('KeyW') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0);
+  }
+
+  setJoystickMove(x, z) {
+    this.joystickMove.x = clamp(Number(x) || 0, -1, 1);
+    this.joystickMove.z = clamp(Number(z) || 0, -1, 1);
+  }
+
+  setZoom(value) {
+    const next = clamp(value, this.zoomMin, this.zoomMax);
+    if (Math.abs(next - this.camera.zoom) < 0.0001) return;
+    this.camera.zoom = next;
+    this.camera.updateProjectionMatrix();
+    this.callbacks.onZoom?.(next);
   }
 
   updateNdc(clientX, clientY) {
@@ -145,17 +246,52 @@ export class PlayerControls {
     this.clientPointer.y = clientY;
   }
 
+  beginPinch() {
+    const points = [...this.touchPointers.values()].slice(0, 2);
+    if (points.length < 2) return;
+    this.pinching = true;
+    this.pinchStartDistance = Math.max(20, Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y));
+    this.pinchStartZoom = this.camera.zoom;
+    this.pointerDown = false;
+    this.dragging = false;
+    this.pointerId = null;
+    this.stop();
+    this.callbacks.onLookStart?.();
+  }
+
+  updatePinch() {
+    if (!this.pinching || this.touchPointers.size < 2) return;
+    const points = [...this.touchPointers.values()].slice(0, 2);
+    const distance = Math.max(20, Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y));
+    this.setZoom(this.pinchStartZoom * (distance / this.pinchStartDistance));
+  }
+
   setEnabled(enabled) {
     this.enabled = enabled;
     if (!enabled) {
       this.pointerDown = false;
       this.dragging = false;
+      this.pointerId = null;
+      this.keys.clear();
+      this.keyMove.x = 0;
+      this.keyMove.z = 0;
+      this.joystickMove.x = 0;
+      this.joystickMove.z = 0;
+      this.touchPointers.clear();
+      this.pinching = false;
+      this.inputActive = false;
       this.stop();
     }
   }
 
   setStart(x, z, yaw = 0, pitch = -0.13) {
     this.stop();
+    this.keys.clear();
+    this.keyMove.x = 0;
+    this.keyMove.z = 0;
+    this.joystickMove.x = 0;
+    this.joystickMove.z = 0;
+    this.inputActive = false;
     this.groundY = groundHeightAt(x, z);
     this.position.set(x, this.groundY, z);
     this.inWater = isInPond(x, z);
@@ -219,6 +355,67 @@ export class PlayerControls {
     return this.camera.getWorldDirection(out);
   }
 
+  getMoveInput() {
+    let x = this.keyMove.x + this.joystickMove.x;
+    let z = this.keyMove.z + this.joystickMove.z;
+    const magnitude = Math.hypot(x, z);
+    if (magnitude > 1) {
+      x /= magnitude;
+      z /= magnitude;
+    }
+    return { x, z, magnitude: Math.min(1, magnitude) };
+  }
+
+  attemptMove(dx, dz) {
+    const nx = this.position.x + dx;
+    const nz = this.position.z + dz;
+    if (!this.nav.isWalkable(nx, nz)) return false;
+    this.position.x = nx;
+    this.position.z = nz;
+    return true;
+  }
+
+  moveWithInput(input, dt) {
+    const forwardX = -Math.sin(this.yaw);
+    const forwardZ = -Math.cos(this.yaw);
+    const rightX = Math.cos(this.yaw);
+    const rightZ = -Math.sin(this.yaw);
+    let dirX = rightX * input.x + forwardX * input.z;
+    let dirZ = rightZ * input.x + forwardZ * input.z;
+    const length = Math.hypot(dirX, dirZ);
+    if (length < 0.0001) return;
+    dirX /= length;
+    dirZ /= length;
+
+    const waterFactor = this.inWater ? 0.7 : 1;
+    const targetSpeed = this.walkSpeed * waterFactor * Math.max(0.25, input.magnitude);
+    this.currentSpeed = damp(this.currentSpeed, targetSpeed, 6.5, dt);
+    const step = Math.max(0, this.currentSpeed * dt);
+    if (step <= 0.00001) return;
+
+    let moved = this.attemptMove(dirX * step, dirZ * step);
+    if (!moved) moved = this.attemptMove(dirX * step, 0);
+    if (!moved) moved = this.attemptMove(0, dirZ * step);
+    if (!moved) moved = this.attemptMove(dirX * step * 0.45, dirZ * step * 0.45);
+
+    if (!moved) {
+      this.currentSpeed = damp(this.currentSpeed, 0, 9, dt);
+      this.bobAmount = damp(this.bobAmount, 0, 4, dt);
+      this.moving = false;
+      return;
+    }
+
+    this.inWater = isInPond(this.position.x, this.position.z);
+    this.moving = true;
+    this.bobPhase += dt * ((this.inWater ? 4.6 : 6.6) + this.currentSpeed * 0.35);
+    this.bobAmount = damp(this.bobAmount, 1, 5, dt);
+    this.stepAccumulator += step;
+    if (this.stepAccumulator > (this.inWater ? 0.68 : 0.78)) {
+      this.stepAccumulator = 0;
+      this.callbacks.onFootstep?.({ inWater: this.inWater, source: 'input' });
+    }
+  }
+
   update(dt, time) {
     if (!this.enabled) {
       this.applyCamera(dt);
@@ -226,46 +423,63 @@ export class PlayerControls {
     }
     this.justLookedAt = Math.max(0, this.justLookedAt - dt);
     this.inWater = isInPond(this.position.x, this.position.z);
-    if (this.moving && this.path.length) {
-      const waypoint = this.path[this.pathIndex];
-      if (!waypoint) {
-        this.stop();
-      } else {
-        const dx = waypoint.x - this.position.x;
-        const dz = waypoint.z - this.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 0.34) {
-          this.pathIndex += 1;
-          if (this.pathIndex >= this.path.length) {
-            this.moveArrived();
-          }
+    const input = this.getMoveInput();
+
+    if (input.magnitude > 0.04) {
+      if (this.path.length) this.stop();
+      if (!this.inputActive) {
+        this.inputActive = true;
+        this.callbacks.onWalkStart?.();
+      }
+      this.moveWithInput(input, dt);
+    } else {
+      if (this.inputActive) {
+        this.inputActive = false;
+        this.callbacks.onWalkEnd?.();
+      }
+      if (this.moving && this.path.length) {
+        const waypoint = this.path[this.pathIndex];
+        if (!waypoint) {
+          this.stop();
         } else {
-          const desiredYaw = Math.atan2(-dx, -dz);
-          if (this.justLookedAt <= 0) {
-            this.yaw = dampAngle(this.yaw, desiredYaw, 7.4, dt);
-          }
-          const angleDelta = Math.abs((((desiredYaw - this.yaw + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI);
-          const alignment = angleDelta > 1.4 ? 0.28 : angleDelta > 0.8 ? 0.65 : 1;
-          const waterFactor = this.inWater ? 0.7 : 1;
-          const targetSpeed = this.walkSpeed * waterFactor * alignment;
-          this.currentSpeed = damp(this.currentSpeed, targetSpeed, 5.5, dt);
-          const step = Math.min(dist, this.currentSpeed * dt);
-          this.position.x += (dx / dist) * step;
-          this.position.z += (dz / dist) * step;
-          this.inWater = isInPond(this.position.x, this.position.z);
-          this.bobPhase += dt * ((this.inWater ? 4.6 : 6.6) + this.currentSpeed * 0.35);
-          this.bobAmount = damp(this.bobAmount, 1, 5, dt);
-          this.stepAccumulator += step;
-          if (this.stepAccumulator > (this.inWater ? 0.68 : 0.78)) {
-            this.stepAccumulator = 0;
-            this.callbacks.onFootstep?.({ inWater: this.inWater });
+          const dx = waypoint.x - this.position.x;
+          const dz = waypoint.z - this.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 0.34) {
+            this.pathIndex += 1;
+            if (this.pathIndex >= this.path.length) {
+              this.moveArrived();
+            }
+          } else {
+            const desiredYaw = Math.atan2(-dx, -dz);
+            if (this.justLookedAt <= 0) {
+              this.yaw = dampAngle(this.yaw, desiredYaw, 7.4, dt);
+            }
+            const angleDelta = Math.abs((((desiredYaw - this.yaw + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI);
+            const alignment = angleDelta > 1.4 ? 0.28 : angleDelta > 0.8 ? 0.65 : 1;
+            const waterFactor = this.inWater ? 0.7 : 1;
+            const targetSpeed = this.walkSpeed * waterFactor * alignment;
+            this.currentSpeed = damp(this.currentSpeed, targetSpeed, 5.5, dt);
+            const step = Math.min(dist, this.currentSpeed * dt);
+            this.position.x += (dx / dist) * step;
+            this.position.z += (dz / dist) * step;
+            this.inWater = isInPond(this.position.x, this.position.z);
+            this.bobPhase += dt * ((this.inWater ? 4.6 : 6.6) + this.currentSpeed * 0.35);
+            this.bobAmount = damp(this.bobAmount, 1, 5, dt);
+            this.stepAccumulator += step;
+            if (this.stepAccumulator > (this.inWater ? 0.68 : 0.78)) {
+              this.stepAccumulator = 0;
+              this.callbacks.onFootstep?.({ inWater: this.inWater, source: 'path' });
+            }
           }
         }
+      } else {
+        this.moving = false;
+        this.currentSpeed = damp(this.currentSpeed, 0, 8, dt);
+        this.bobAmount = damp(this.bobAmount, 0, 4, dt);
       }
-    } else {
-      this.currentSpeed = damp(this.currentSpeed, 0, 8, dt);
-      this.bobAmount = damp(this.bobAmount, 0, 4, dt);
     }
+
     const targetGround = groundHeightAt(this.position.x, this.position.z);
     this.groundY = damp(this.groundY, targetGround, this.moving ? 10 : 7, dt);
     this.position.y = this.groundY;
@@ -358,5 +572,9 @@ export class PlayerControls {
     this.canvas.removeEventListener('pointerup', this.onPointerUp);
     this.canvas.removeEventListener('pointercancel', this.onPointerCancel);
     this.canvas.removeEventListener('pointerleave', this.onPointerLeave);
+    this.canvas.removeEventListener('wheel', this.onWheel);
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.onWindowBlur);
   }
 }

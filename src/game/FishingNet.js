@@ -7,8 +7,9 @@ import { clamp, easeOutCubic, makeCanvasTexture } from '../utils.js';
  * 在鱼被捕获的瞬间停在鱼的位置上方，再收网回到手边。
  */
 export class FishingNet {
-  constructor(camera) {
+  constructor(camera, { mobile = false } = {}) {
     this.camera = camera;
+    this.baseScale = mobile ? 0.64 : 0.92;
     this.group = new THREE.Group();
     this.group.name = 'first-person-net';
     this.group.visible = false;
@@ -129,8 +130,9 @@ export class FishingNet {
     model.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(rope), ropeMat));
 
     // 竹柄：从网圈后侧伸向玩家身体下方，不穿过网兜。
-    const handleStart = new THREE.Vector3(0.245, -0.005, 0.19);
-    const handleEnd = new THREE.Vector3(0.54, -0.92, 0.96);
+    // 手柄沿网圈中轴垂直向下，从第一人称看位于屏幕正中。
+    const handleStart = new THREE.Vector3(0, -0.008, 0.22);
+    const handleEnd = new THREE.Vector3(0, -1.02, 0.82);
     const handle = new THREE.Mesh(
       new THREE.CylinderGeometry(0.018, 0.028, handleStart.distanceTo(handleEnd), 8),
       bamboo,
@@ -170,7 +172,7 @@ export class FishingNet {
     this.windupRotation = new THREE.Euler(0.08, 0.04, 0.01);
     this.group.position.copy(this.restPosition);
     this.group.rotation.copy(this.restRotation);
-    this.group.scale.setScalar(0.92);
+    this.group.scale.setScalar(this.baseScale);
   }
 
   setHeld(held) {
@@ -208,7 +210,7 @@ export class FishingNet {
     this.group.visible = true;
     this.group.position.copy(this.restPosition);
     this.group.rotation.copy(this.restRotation);
-    this.group.scale.setScalar(0.92);
+    this.group.scale.setScalar(this.baseScale);
     this.bag.scale.set(1, 1, 1);
     return true;
   }
@@ -259,7 +261,7 @@ export class FishingNet {
     const rest = this.restPosition;
     let position;
     let rotation;
-    let scale = 0.92;
+    let scale = this.baseScale;
 
     if (t < 0.16) {
       // 手腕先把网提起来
@@ -280,14 +282,14 @@ export class FishingNet {
         THREE.MathUtils.lerp(this.windupRotation.y, 0.06, p),
         0,
       );
-      scale = THREE.MathUtils.lerp(0.92, 1.02, p);
+      scale = THREE.MathUtils.lerp(this.baseScale, this.baseScale * 1.1, p);
     } else if (t < 0.7) {
       // 捕获瞬间网身在鱼上方停住，网衣轻微收拢
       const targetPos = aim || new THREE.Vector3(0, -0.22, -1.35);
       position = targetPos.clone();
       position.y += Math.sin(clamp((t - 0.34) / 0.36, 0, 1) * Math.PI) * 0.035;
       rotation = new THREE.Euler(0.3, 0.06, Math.sin(t * 24) * 0.015);
-      scale = 1.02;
+      scale = this.baseScale * 1.1;
       const close = clamp((t - 0.36) / 0.2, 0, 1);
       this.bag.scale.set(1 - close * 0.18, 1 - close * 0.08, 1 - close * 0.18);
     } else {
@@ -300,7 +302,7 @@ export class FishingNet {
         THREE.MathUtils.lerp(this.restRotation.y, 0.06, back),
         THREE.MathUtils.lerp(this.restRotation.z, 0, back),
       );
-      scale = THREE.MathUtils.lerp(0.92, 1.02, back);
+      scale = THREE.MathUtils.lerp(this.baseScale, this.baseScale * 1.1, back);
       this.bag.scale.set(0.82, 0.92, 0.82);
     }
 
@@ -317,7 +319,7 @@ export class FishingNet {
       this.bag.scale.set(1, 1, 1);
       this.group.position.copy(this.restPosition);
       this.group.rotation.copy(this.restRotation);
-      this.group.scale.setScalar(0.92);
+      this.group.scale.setScalar(this.baseScale);
       this.group.visible = this.held;
     }
   }

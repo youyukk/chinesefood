@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SPECIES, EXTRA_SPECIES_LIST } from '../data/species.js';
 import { createV2Creature } from '../world/creaturesV2.js';
+import { applyPaprikaFishToSystem } from '../world/paprikaFish.js';
 import { pondBedHeightAt } from '../world/terrainMath.js';
 import { LAYOUT } from '../world/layout.js';
 import { PI2, clamp, dampAngle, SeededRandom } from '../utils.js';
@@ -600,6 +601,7 @@ export class FishSystem {
 
     for (const fish of this.fish) {
       if (!fish.root.visible) continue;
+      if (fish.mixer) fish.mixer.update(dt);
 
       if (fish.catching) {
         fish.catchAge += dt;
@@ -676,6 +678,16 @@ export class FishSystem {
     }
 
     this.updateMarkers(time, camera);
+  }
+
+  async loadExternalFishAssets() {
+    try {
+      this.externalFishCount = await applyPaprikaFishToSystem(this);
+      return this.externalFishCount;
+    } catch (error) {
+      console.warn('精选鱼类资产未加载，继续使用程序化模型：', error);
+      return 0;
+    }
   }
 
   getSpeciesCount() {

@@ -39,6 +39,7 @@ export class World {
     this.setupLights();
     this.sky = createSky();
     this.scene.add(this.sky.group);
+    this.setupEnvironment();
 
     this.terrain = createTerrain();
     this.scene.add(this.terrain.group);
@@ -52,7 +53,7 @@ export class World {
     this.ambient = createAmbient(this.scene);
 
     this.fish = new FishSystem(this.scene);
-    this.fishingNet = new FishingNet(this.camera);
+    this.fishingNet = new FishingNet(this.camera, { mobile });
 
     this.sunDirection = SUN_DIRECTION.clone();
     this.sun = new THREE.DirectionalLight('#fff1d0', 3.15);
@@ -141,6 +142,27 @@ export class World {
     this.camera.aspect = aspect;
     this.camera.fov = aspect < 0.8 ? 74 : aspect < 1.15 ? 68 : 59;
     this.camera.updateProjectionMatrix();
+  }
+
+  setupEnvironment() {
+    // 把程序化天空烘成一张 PMREM，让鱼鳞、贝壳和湿润材质有真实的环境反射。
+    const skyMesh = this.sky.group.children.find((child) => child.isMesh && child.material?.isShaderMaterial);
+    if (!skyMesh) return;
+    const envScene = new THREE.Scene();
+    const skyClone = skyMesh.clone();
+    skyClone.position.set(0, 0, 0);
+    envScene.add(skyClone);
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    try {
+      const target = pmrem.fromScene(envScene, 0.02, 0.1, 800);
+      this.scene.environment = target.texture;
+      this.scene.environmentIntensity = 0.38;
+      this.environmentTarget = target;
+    } catch (error) {
+      console.warn('天空环境贴图生成失败，保留直接光照', error);
+    } finally {
+      pmrem.dispose();
+    }
   }
 
   update(dt, camera, playerPosition) {

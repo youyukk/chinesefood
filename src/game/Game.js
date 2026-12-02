@@ -6,6 +6,7 @@ import { AudioEngine } from './Audio.js';
 import { UI } from '../ui/UI.js';
 import { RECIPES, getRecipeById, catchRequirements } from '../data/recipes.js';
 import { LAYOUT, isInPond } from '../world/layout.js';
+import { VirtualJoystick } from './VirtualJoystick.js';
 import { clamp } from '../utils.js';
 
 const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -115,6 +116,12 @@ export class Game {
       },
     });
 
+    this.joystick = new VirtualJoystick({
+      element: document.querySelector('#virtualJoystick'),
+      onChange: (x, z) => this.controls.setJoystickMove(x, z),
+      onStart: () => this.ui.hideControlHint(),
+    });
+
     this.controls.setEnabled(false);
     this.ui.setLoadingProgress(74);
     this.updateCinematic(0);
@@ -139,6 +146,10 @@ export class Game {
     this.ui.setLoadingProgress(92, '正在唤醒鱼群');
     this.state = 'landing';
     await wait(360);
+    // 本地打包的 paprika3d 精选鱼类资产；失败时退回程序化模型。
+    this.ui.setLoadingProgress(95, '正在放入精选鲜鱼');
+    await this.world.fish.loadExternalFishAssets();
+    this.ui.setLoadingProgress(98);
     await this.ui.finishLoading(!this.autoStart);
     this.ui.syncSound(false);
     if (this.autoStart) {
@@ -502,7 +513,6 @@ export class Game {
     const result = this.controls.moveTo(point);
     if (result.ok) {
       this.ui.hideTooltip();
-      if (!result.same) this.audio.ui();
     } else {
       this.ui.showToast('这一段路走不过去，换个落点试试。', { type: 'error' });
     }
@@ -724,6 +734,9 @@ export class Game {
     }
 
     if (this.controls && this.cameraMode === 'firstPerson') this.updateWaterState();
+    this.joystick?.setEnabled(
+      this.mobile && this.controls.enabled && this.state === 'playing',
+    );
 
     if (this.state === 'playing' && !document.hidden) {
       this.roundElapsed += dt;
@@ -764,15 +777,13 @@ export class Game {
 
   handleFootstep({ inWater } = {}) {
     const inWaterNow = inWater ?? isInPond(this.controls.position.x, this.controls.position.z);
+    // 行走本身不发声；只在水里留下涟漪，环境声和撒网声不受影响。
     if (inWaterNow) {
-      this.audio.wade();
       this.world.ambient.ripples.spawn(
         this.controls.position.x + (Math.random() - 0.5) * 0.5,
         this.controls.position.z + (Math.random() - 0.5) * 0.5,
         { color: '#e8f2df', scale: 0.46, opacity: 0.32, life: 1.15 },
       );
-    } else {
-      this.audio.step();
     }
   }
 
@@ -790,7 +801,6 @@ export class Game {
       );
       if (!this.hasShownWadeTip && this.state === 'playing') {
         this.hasShownWadeTip = true;
-        this.audio.splash(0.22);
         this.ui.showToast('已踏入鱼塘 · 水光及膝，鱼群就在脚边。', { duration: 2500 });
       }
     }
@@ -855,6 +865,7 @@ export class Game {
     window.clearTimeout(this.unlockTimer);
     window.clearTimeout(this.completionTimer);
     window.clearTimeout(this.failTimer);
+    this.joystick?.destroy();
     this.controls?.destroy();
     this.world?.renderer?.dispose();
   }
