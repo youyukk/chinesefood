@@ -14,6 +14,7 @@ export default defineConfig({
         main: resolve(root, 'index.html'),
         farm: resolve(root, 'farm.html'),
         field: resolve(root, 'field.html'),
+        kitchen: resolve(root, 'kitchen.html'),
       },
     },
   },

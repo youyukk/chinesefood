@@ -1,4 +1,5 @@
 import './styles.css';
+import { initSceneMenu } from './scene-menu.js';
 import { Game } from './game/Game.js';
 
 const canvas = document.querySelector('#game-canvas');
@@ -24,6 +25,7 @@ if (!canvas) {
   if (loading) loading.classList.add('is-done');
 } else {
   try {
+    initSceneMenu();
     const game = new Game(canvas);
     if (import.meta.hot) {
       import.meta.hot.dispose(() => game.destroy?.());
