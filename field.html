@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#102019" />
+    <meta name="description" content="寻味山河 · 田畴篇：走进一片没有山的方格农田，认识小麦、水稻、玉米、甘蔗、蒜、姜、葱等十八种常用农作物。" />
+    <title>寻味山河 · 沃野田畴</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230d201e'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23d9b46c' stroke-width='2'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='serif' font-size='30' fill='%23e7c985'%3E禾%3C/text%3E%3C/svg%3E" />
+  </head>
+  <body class="field-page">
+    <div id="app">
+      <canvas id="game-canvas" aria-label="田畴 3D 场景"></canvas>
+      <div class="scene-wash" aria-hidden="true"></div>
+      <div class="film-grain" aria-hidden="true"></div>
+      <div class="edge-frame" aria-hidden="true"></div>
+
+      <div id="fieldFallback" class="fallback" hidden>
+        <div class="fallback__card">
+          <span class="seal">憾</span>
+          <h2>田光未能映入此屏</h2>
+          <p>当前浏览器没有成功启用 WebGL。请换用最新版 Chrome、Safari 或 Edge，并确认已开启硬件加速。</p>
+        </div>
+      </div>
+
+      <div id="fieldHud" class="field-hud">
+        <header class="field-top">
+          <div class="field-brand">
+            <span class="field-brand__seal">禾</span>
+            <div>
+              <strong>沃野田畴</strong>
+              <small>FIELD NOTES · 晨光</small>
+            </div>
+          </div>
+          <div class="field-tools">
+            <button id="fieldSound" class="sound-orb" type="button" aria-label="开启田畴环境声" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7"/><path class="wave" d="M18.8 6a8.5 8.5 0 0 1 0 12"/></svg>
+            </button>
+            <a class="field-back" href="./farm.html">← 农场</a>
+            <a class="field-back field-back--quiet" href="./index.html">← 鱼塘</a>
+          </div>
+        </header>
+
+        <aside class="field-watch" aria-label="农田作物图鉴">
+          <div class="field-watch__head">
+            <div><span>作物图鉴</span><b id="fieldProgress">0 / 18</b></div>
+            <small>走近田块，记下每一熟。</small>
+          </div>
+          <ul id="fieldRoster" class="field-roster"></ul>
+        </aside>
+
+        <div class="field-control-hint desktop-only">
+          <b>WASD</b>漫步<i></i><b>反向拖拽</b>环顾<i></i><b>滚轮</b>缩放
+        </div>
+
+        <div id="fieldNearby" class="field-nearby" aria-live="polite"></div>
+
+        <div id="fieldJoystick" class="virtual-joystick" aria-hidden="true" aria-label="移动摇杆">
+          <div class="virtual-joystick__base">
+            <span class="virtual-joystick__cross"></span>
+            <div class="virtual-joystick__knob"></div>
+          </div>
+          <span class="virtual-joystick__label">移动</span>
+        </div>
+
+        <div id="fieldToast" class="field-toast" aria-live="polite"></div>
+      </div>
+
+      <section id="fieldIntro" class="field-intro" aria-label="进入农田">
+        <div class="field-intro__veil"></div>
+        <div class="field-intro__content">
+          <p class="field-eyebrow"><span></span>田畴篇 · 十八样农事</p>
+          <h1 class="field-intro__title"><span>沃野</span><em>田畴</em><i>禾</i></h1>
+          <p class="field-intro__sub">春种一粒，秋收万颗。</p>
+          <p class="field-intro__desc">小麦、水稻、玉米、甘蔗，蒜、姜、葱，还有豆、薯、油料与菜。<br />一片被防风林围住的方格农田，等一场好日头。</p>
+          <div class="field-intro__actions">
+            <button id="fieldIntroStart" class="brush-button" type="button">
+              <span class="brush-button__ink"></span>
+              <span class="brush-button__text">走进田畴</span>
+              <span class="brush-button__arrow" aria-hidden="true">→</span>
+            </button>
+            <a class="text-button" href="./farm.html">回农场</a>
+            <a class="text-button field-intro__quiet-link" href="./index.html">回鱼塘</a>
+          </div>
+          <p class="field-intro__hint">没有山。只有田埂、灌溉渠、防风林和十八块作物田。</p>
+        </div>
+        <footer class="field-intro__foot"><span class="pulse-dot"></span>田畴已开 · 18 种农作物 · 五谷待识</footer>
+        <span class="field-vertical-poem" aria-hidden="true">五谷丰登</span>
+      </section>
+
+      <section id="fieldComplete" class="field-complete" aria-label="田畴见闻完成">
+        <div class="field-complete__scrim"></div>
+        <article class="field-complete__card">
+          <span class="seal">禾</span>
+          <p class="field-eyebrow">田畴篇 · 十八样农事</p>
+          <h2>五谷丰登</h2>
+          <p class="field-complete__lead">小麦、水稻、玉米、甘蔗、蒜、姜、葱……<br />十八块作物田都走过了，这一页田畴见闻已经写满。</p>
+          <div id="fieldCompleteList" class="field-complete__list"></div>
+          <div class="field-complete__actions">
+            <button id="fieldContinue" class="brush-button" type="button">
+              <span class="brush-button__ink"></span>
+              <span class="brush-button__text">再走一圈</span>
+              <span class="brush-button__arrow" aria-hidden="true">→</span>
+            </button>
+            <a class="text-button" href="./farm.html">回农场</a>
+            <a class="text-button field-complete__quiet-link" href="./index.html">回鱼塘</a>
+          </div>
+        </article>
+      </section>
+
+      <div id="fieldLoading" class="field-loading" role="status" aria-live="polite">
+        <div class="field-loading__mark">禾</div>
+        <p>正在引水灌田</p>
+        <small>风过田埂，十八样作物正醒</small>
+        <div class="field-loading__track"><span></span></div>
+      </div>
+
+      <noscript>
+        <div class="fallback">
+          <div class="fallback__card"><h2>请开启 JavaScript</h2><p>田畴需要 JavaScript 与 WebGL 才能展开。</p></div>
+        </div>
+      </noscript>
+    </div>
+    <script type="module" src="/src/field-main.js"></script>
+  </body>
+</html>

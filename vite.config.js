@@ -13,6 +13,7 @@ export default defineConfig({
       input: {
         main: resolve(root, 'index.html'),
         farm: resolve(root, 'farm.html'),
+        field: resolve(root, 'field.html'),
       },
     },
   },
