@@ -1,26 +1,60 @@
-# 海鲜模型与资料参考
+# 海鲜模型、视觉参考与许可
 
-本项目当前**不直接打包任何外部 3D 模型或贴图**，场景中的所有海鲜都由 `src/world/creaturesV2.js`
-根据真实物种的体形、鳍位、壳形、附肢与配色程序化生成。这样做的原因：
+## 实际使用的 CC BY 鱼类资产
 
-- 需要支持 109 种水产，而且要在手机浏览器里保持交互帧率；
-- 外部高模通常单体几十万面，100 种以上的资源体积、显存、draw call 都不适合这个 Demo；
-- 程序化模型可以按物种参数批量生成，同时避免引入额外的许可归因和下载依赖。
+为了把主要鱼种的质量拉到接近 paprika3d 展示的水平，项目从 paprika3d 资产库选用了 5 个 GLB 模型，共覆盖 7 个鱼种（Bass 同时用于海鲈鱼、Smallmouth Red Horse 同时用于两种鲤鱼）。文件位于 `public/assets/paprika/`，在加载阶段替换对应的程序化模型；其余 102 种水产仍由参数化模型生成。
 
-## 调研过的开源项目与开放资料
+| 文件 | 来源模型 | 作者 | 许可 | 项目内用途 |
+| --- | --- | --- | --- | --- |
+| `bass-fish-9bca3b.glb` | [Bass Fish](https://sketchfab.com/3d-models/9bca3ba7d5554df3b52e6a39cfcfd2ca) | Libraries of Life | CC BY 4.0 | 鲈鱼、海鲈鱼 |
+| `tuna-fish-c5fad9.glb` | [Tuna Fish](https://sketchfab.com/3d-models/c5fad940863f47f784d792ca95e16b42) | GoldenZtuff | CC BY 4.0 | 金枪鱼 |
+| `puffer-fish-f93570.glb` | [Puffer Fish](https://sketchfab.com/3d-models/f935708ddc81406084c6ace1fdb5470f) | vildurr | CC BY 4.0 | 河豚 |
+| `smallmouth-red-horse-09b4c4.glb` | [Smallmouth Red Horse Fish](https://sketchfab.com/3d-models/09b4c42be7f148c7996bc68347f719c3) | rkaundinya | CC BY 4.0 | 草鱼、鲮鱼 |
+| `koi-fish-f7e2e4.glb` | [Koi Fish](https://sketchfab.com/3d-models/f7e2e4858f2f438aa2832566220199f4) | lesliestowe | CC BY 4.0 | 鲤鱼 |
 
-- [Quaternius · 3D Cute Fish (CC0)](https://gdevelop.io/ja-jp/asset-store/free/3d-cute-fish-3d-cute-fish)：低多边形鱼类的拓扑、面数与移动端资产组织方式参考。
-- [Smithsonian Open Access 3D (CC0)](https://3d.si.edu/)：馆藏鱼类/海洋生物三维扫描，用来校对真实鱼体的比例、头部、鳍与眼位。
-- [Grab3D · Clownfish (CC0)](https://grab3d.com/models/animals/clownfish/)：高细节鱼类表面、眼睛和鳞片层次的近景参考。
-- [Paprika3D · fish models for three.js (CC BY)](https://paprika3d.com/docs/models/fish)：实时 GLB 鱼模型的三角面数、材质拆分与 three.js 集成方式参考。
+完整的逐项 credit 文本见 [`public/assets/CREDITS.md`](public/assets/CREDITS.md)。
+
+资产由 paprika3D 做 meshopt 压缩与 WebP 纹理优化，原始作者及许可信息保留在 metadata/credit 中。本项目只做了运行时缩放、旋转、包围盒居中和动画播放，不修改原始纹理或几何。
+
+## 调研过的其他开放资源
+
+- [paprika3d · Free fish 3D models for three.js](https://paprika3d.com/docs/models/fish)：本次高模来源与质量基准；其资产库有 CC BY/CC0 的模型和完整 credit 流程。
+- [Quaternius · 3D Cute Fish (CC0)](https://gdevelop.io/ja-jp/asset-store/free/3d-cute-fish-3d-cute-fish)：低多边形鱼类的面数控制、实例化与移动端资产组织参考。
+- [Smithsonian Open Access 3D (CC0)](https://3d.si.edu/)：真实鱼类扫描的体形、头部、鳍位参考。
+- [Grab3D · Clownfish (CC0)](https://grab3d.com/models/animals/clownfish/)：高细节鱼类的表面、眼睛与鳞片层次参考。
 - [FishBase](https://www.fishbase.se/)：物种名称、体长、栖地与形态资料。
 
-以上资料只用于形态与工程参考；最终仓库不包含它们的三维资源。若后续要换成照片级模型，建议优先选择 CC0 的扫描资产，并在 `credits` 中记录来源、作者、许可证与下载版本。
+## 场景质感参考
 
-## 当前建模策略
+[Tidewater](https://github.com/dgreenheck/tidewater) 是一个运行在 WebGPU/WGSL 上的海岛钓鱼游戏，参考了它的整体方向：
 
-- 鱼类：参数化鱼体（纺锤形、深体形、鳗形、带形、鲀形、鲽形等）+ 鳍位/尾形 + 程序化皮肤纹理（鳞片、侧线、斑点、横带、渐变）。
+- 阳光、雾/海霭、天空与水面之间的统一色温；
+- 物理材质、环境反射和湿表面高光；
+- 高信息量的鱼模型，而不是只用轮廓色块；
+- 低饱和暗部、暖高光的克制调色；
+- 通过少量高光泛光/氛围层提升“空气感”。
+
+本项目仍是 Three.js/WebGL，不包含 Tidewater 的 WebGPU 自研渲染器、FFT 海面、体积云、GTAO、时域升采样或完整后处理链。当前采用的是：
+
+- 程序化晴天天空烘焙 PMREM，作为场景 IBL；
+- 高角度太阳、指数雾、软阴影；
+- 针对低对比场景的 CSS 色彩/对比度微调；
+- 精选 CC BY 鱼类 GLB + 其余 102 种参数化模型；
+- 移动端优先的轻量渲染预算，无全屏后处理。
+
+## 建模策略
+
+- 鱼类：参数化体形（纺锤、深体、鳗形、带形、鲀形、鲽形等）、鳍位/尾形、程序化皮肤纹理（鳞片、侧线、斑点、横带、渐变）。
 - 贝类：闭合双壳、放射肋、生长纹、壳耳、铰合部；腹足类使用螺旋壳、壳口与腹足。
-- 甲壳类：分节虾腹、额剑、触须、步足、尾扇；蟹类以甲壳、螯、步足和眼柄组合，支持长腿蟹/蜘蛛蟹等变体。
-- 头足类、棘皮类、星虫类、水母：按各自的门类结构独立建模，而不是套用鱼类模型。
-- 所有物种合并为单 Mesh（鱼类带纹理，其余顶点色），以控制池塘内 170+ 个体的渲染成本。
+- 甲壳类：分节虾腹、额剑、触须、步足、尾扇；蟹类以甲壳、螯、步足和眼柄组合。
+- 头足类、棘皮类、星虫类、水母：按各自门类结构建模。
+- 性能：每个个体合并为少量 Mesh；高模鱼类仅用于代表性鱼种，其余物种使用顶点色/程序化皮肤。
+
+## 许可提醒
+
+CC BY 4.0 要求在使用处保留作者与许可信息。若后续继续增加外部模型，请：
+
+1. 在 `public/assets/CREDITS.md` 记录完整 credit；
+2. 在 README 或游戏内可见的 credits 入口保留来源链接；
+3. 不删除原始许可证和作者信息；
+4. 修改模型时注明修改内容。
