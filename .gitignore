@@ -4,3 +4,6 @@ dist
 .vite
 .npm-cache
 *.log
+
+# local browser test scripts
+/tools/

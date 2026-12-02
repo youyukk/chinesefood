@@ -4,7 +4,8 @@ export const LAYOUT = {
   pond: { rx: 26, rz: 18 },
   waterY: 0,
   walkY: 0.48,
-  eyeHeight: 1.68,
+  // 视线高度约为原先的两倍，便于俯瞰整片浅塘。
+  eyeHeight: 3.36,
   netRange: 12.3,
   // 站在南岸的草地上，面向塘心。往前几步就能踩进浅水。
   spawn: { x: 0, z: 21.2, yaw: 0, pitch: -0.14 },

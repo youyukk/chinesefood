@@ -279,7 +279,7 @@ export class Game {
       const dz = nearest.fish.root.position.z - this.controls.position.z;
       const horizontal = Math.max(2, Math.hypot(dx, dz));
       const targetYaw = Math.atan2(-dx, -dz);
-      const targetPitch = -Math.atan2(LAYOUT.walkY + LAYOUT.eyeHeight - 0.02, horizontal);
+      const targetPitch = -Math.atan2(this.world.camera.position.y - 0.02, horizontal);
       // 不把镜头死死锁在鱼身上：保留一点湖面和远山的呼吸感，
       // 金色涟漪仍然完整落在视野里。
       const aimFactor = this.mobile ? 1 : 0.72;
@@ -549,7 +549,7 @@ export class Game {
     this.world.hideMoveMarker();
     this.ui.hideTooltip();
     this.ui.setCatchBusy(true, `撒网 · ${fish.species.name}`);
-    const started = this.world.fishingNet.play(() => this.resolveCatch(fish));
+    const started = this.world.fishingNet.play(() => this.resolveCatch(fish), fish.root);
     this.audio.cast();
     if (!started) {
       this.netBusy = false;
@@ -603,7 +603,7 @@ export class Game {
     } else {
       this.unlockTimer = window.setTimeout(() => {
         if (this.state === 'playing') this.endCatchLock();
-      }, 1030);
+      }, 1180);
     }
   }
 
@@ -734,6 +734,9 @@ export class Game {
     }
 
     // 撒网动作本身要继续，即使最后一尾鱼让游戏进入了结算前摇。
+    world.fishingNet.setHeld(
+      this.cameraMode === 'firstPerson' && (this.state === 'playing' || this.state === 'help'),
+    );
     world.fishingNet.update(dt);
     const anchor = this.cameraMode === 'firstPerson' ? this.controls.position : world.camera.position;
     world.update(dt, world.camera, anchor);

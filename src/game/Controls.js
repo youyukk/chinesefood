@@ -85,7 +85,10 @@ export class PlayerControls {
       }
       if (this.dragging) {
         const sensitivity = event.pointerType === 'touch' ? 0.0042 : 0.0031;
-        this.yaw -= dx * sensitivity;
+        // 鼠标水平拖拽采用反向操控：向左拖，视野转向右侧。
+        // 触屏保留直接拖拽手感，避免手机上出现反直觉的方向。
+        const horizontalSign = event.pointerType === 'mouse' ? 1 : -1;
+        this.yaw += dx * sensitivity * horizontalSign;
         this.pitch = clamp(this.pitch - dy * sensitivity * 0.82, -1.18, 0.72);
         this.justLookedAt = 0.32;
         this.callbacks.onLook?.();
