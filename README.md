@@ -127,8 +127,8 @@ npm run preview
 从鱼塘首页右上角的场景菜单选择「农田」进入 [`field.html`](field.html)，也可以从农场页面的「去农田」进入。田畴是第三个可漫游场景，当前以**田野漫游、作物图鉴与采摘**为主：
 
 - **三十八种作物**：原有小麦、水稻、玉米、甘蔗、蒜、姜、葱、大豆、花生、辣椒、萝卜、白菜、红薯、土豆、高粱、油菜、芝麻、芋头；本次再添西红柿、苹果、凤梨、黄瓜、茄子、南瓜、冬瓜、丝瓜、苦瓜、豆角、豌豆、胡萝卜、洋葱、芹菜、生菜、菠菜、草莓、葡萄、梨、桃。红薯与芋头已在上一版十八种中，这次保留并补齐了二十种新的蔬果。
-- **采摘的手**：屏幕中间下方常驻一只程序化第一人称手；点击/轻点看得见的作物，手会抬起收指，作物同时亮起金色轮廓、光圈与柔光。
-- **采完即消失**：约半秒后，被抓住的那一株/一簇单独隐藏，同一块田里的其他植株仍保留；采摘篮计数随之加一，并记入作物图鉴。
+- **白色手形指针**：田畴场景中鼠标指针改为白色手形；点击/轻点看得见的作物，作物会亮起金色轮廓、光圈与柔光，省去底部挡住视线的第一人称手。
+- **采完即消失**：点击后金色残影一闪，被抓住的那一株/一簇随即从田里隐藏，同一块田里的其他植株仍保留；采摘篮计数同步加一，并记入作物图鉴。
 - **田畴布局**：南岸是灌溉渠、木桥、农具棚与打谷场；桥后是 5 排 × 8 列的四十块田垄，其中三十八块种着作物，两块休耕。中央土路和横向田埂把田块分开，水稻保留浅水田。
 - **没有山**：远处用防风林、田块色带和薄雾收住地平线；天空只有云、日光和风。
 - **作物风动**：每种作物只用一个 InstancedMesh；茎叶在材质顶点着色器里随风摆动。桌面端作物约 119 万三角形，移动端降低密度与阴影预算。
@@ -141,11 +141,11 @@ npm run preview
 
 ![田畴实机](screenshots/15-field-gameplay-desktop.png)
 
-![伸手采摘](screenshots/23-field-harvest.png)
+![点击采摘](screenshots/23-field-harvest.png)
 
 ![满圃丰登](screenshots/17-field-complete.png)
 
-作物、田块和场景尺度见 [`src/field/FieldConfig.js`](src/field/FieldConfig.js)，作物模型见 [`src/field/FieldCropModels.js`](src/field/FieldCropModels.js)，采摘手与采摘逻辑见 [`src/field/HarvestHand.js`](src/field/HarvestHand.js) 和 [`src/field/FieldCrops.js`](src/field/FieldCrops.js)，地形与灌溉水系见 [`src/field/FieldTerrain.js`](src/field/FieldTerrain.js)。
+作物、田块和场景尺度见 [`src/field/FieldConfig.js`](src/field/FieldConfig.js)，作物模型见 [`src/field/FieldCropModels.js`](src/field/FieldCropModels.js)，采摘与高亮逻辑见 [`src/field/FieldCrops.js`](src/field/FieldCrops.js)，地形与灌溉水系见 [`src/field/FieldTerrain.js`](src/field/FieldTerrain.js)。
 
 ## 人间灶房
 
@@ -228,7 +228,7 @@ chinesefood/
 │   │   └── Audio.js            # Web Audio 环境声与音效
 │   ├── ui/UI.js                # 鱼塘页面、HUD、菜谱与反馈
 │   ├── farm/                   # 农场配置、地形、森林、建筑、动物与交互
-│   ├── field/                  # 田畴配置、地形、三十八种作物、采摘手与图鉴
+│   ├── field/                  # 田畴配置、地形、三十八种作物与图鉴
 │   ├── kitchen/                # 灶房空间、二十二件设备、灶火与室内声
 │   └── world/
 │       ├── World.js            # 场景与渲染器组装、PMREM 环境
@@ -250,14 +250,14 @@ chinesefood/
 - GitHub：`git@github.com:youyukk/chinesefood.git`
 - 主分支：`master`
 - 版本记录：[CHANGELOG.md](CHANGELOG.md)
-- 已打标签：`v0.1.0`、`v0.2.0`、`v0.3.0`、`v0.4.0`、`v0.5.0`、`v0.6.0`、`v0.7.0`、`v0.8.0`
+- 已打标签：`v0.1.0`、`v0.2.0`、`v0.3.0`、`v0.4.0`、`v0.5.0`、`v0.6.0`、`v0.7.0`、`v0.8.0`、`v0.8.1`
 - 回滚示例：
 
 ```bash
 git tag --list
 git checkout v0.6.0
 # 或只查看某版本
-git show v0.8.0 --stat
+git show v0.8.1 --stat
 ```
 
 ## Demo 边界与下一步
