@@ -186,10 +186,7 @@ export class FieldCrops {
     entry.mesh.setMatrixAt(instanceId, zero);
     entry.mesh.instanceMatrix.needsUpdate = true;
     entry.harvested.add(instanceId);
-    if (entry.highlighted) {
-      entry.highlighted.userData.life = Math.min(entry.highlighted.userData.life, 0.18);
-      entry.highlighted = null;
-    }
+    // 高亮残影保留完整时长，让“金色闪一下、作物随即不见”的反馈读得清。
     return true;
   }
 
