@@ -135,11 +135,9 @@ function createFieldTexture() {
       }
     };
 
-    // 田埂路：横三纵五。
-    drawHorizontalPath(4, 4.2);
-    drawHorizontalPath(-16, 4.2);
-    drawHorizontalPath(24, 4.4);
-    for (const x of [-34, -17, 0, 17, 34]) drawVerticalPath(x, 2.4);
+    // 田埂路：五排田垄之间留出横路，中央一条主路，东西各有支路。
+    for (const z of [-29, -15, -1, 13, 26]) drawHorizontalPath(z, 3.2);
+    for (const x of [-39, -26, -13, 0, 13, 26, 39]) drawVerticalPath(x, 1.9, 27, -41);
 
     // 南岸打谷场和农具棚前的空地
     ctx.fillStyle = '#9c8a67';
@@ -166,7 +164,7 @@ function createFieldTexture() {
       const ww = FIELD.plot.width * sx;
       const hh = FIELD.plot.depth * sz;
       const isRice = crop.id === 'rice';
-      ctx.fillStyle = isRice ? '#4a5148' : crop.group === '蔬菜' || crop.group === '辛香' ? '#66533e' : '#735c42';
+      ctx.fillStyle = isRice ? '#4a5148' : crop.group === '谷物' || crop.group === '油料' || crop.group === '糖料' ? '#735c42' : '#66533e';
       ctx.fillRect(x0, z0, ww, hh);
       ctx.strokeStyle = isRice ? '#6f7358' : '#8b7150';
       ctx.lineWidth = 3;
@@ -192,7 +190,7 @@ function createFieldTexture() {
     for (let i = 0; i < 1800; i += 1) {
       const x = rng.range(-54, 54);
       const z = rng.range(-42, 42);
-      const inPlot = FIELD_CROPS.some((crop) => Math.abs(x - crop.plotCenter.x) < 7.2 && Math.abs(z - crop.plotCenter.z) < 5.7);
+      const inPlot = FIELD_CROPS.some((crop) => Math.abs(x - crop.plotCenter.x) < 6.0 && Math.abs(z - crop.plotCenter.z) < 5.4);
       if (inPlot) continue;
       ctx.fillStyle = rng.next() > 0.55 ? 'rgba(53,70,42,.16)' : 'rgba(215,195,135,.12)';
       ctx.beginPath();
@@ -226,7 +224,7 @@ function createGrass() {
     attempts += 1;
     const x = rng.range(-52, 52);
     const z = rng.range(-41, 41);
-    if (FIELD_CROPS.some((crop) => Math.abs(x - crop.plotCenter.x) < 7.3 && Math.abs(z - crop.plotCenter.z) < 5.8)) continue;
+    if (FIELD_CROPS.some((crop) => Math.abs(x - crop.plotCenter.x) < 6.1 && Math.abs(z - crop.plotCenter.z) < 5.5)) continue;
     if (Math.abs(z - FIELD.canal.z) < 2.6) continue;
     if (Math.abs(x) < 1.5 && z > -34 && z < 39) continue;
     dummy.position.set(x, 0, z);

@@ -8,7 +8,7 @@ import { createFieldBuildings } from './FieldBuildings.js';
 import { FieldCrops } from './FieldCrops.js';
 
 /**
- * 田畴篇：南岸入口、灌溉渠和中央木桥，桥后是 6×3 的十八块作物田。
+ * 田畴篇：南岸入口、灌溉渠和中央木桥，桥后是 5×8 的四十块田垄，其中三十八块种着谷物、蔬菜与果树。
  * 没有山。防风林、远处树线和田块色带一起收住地平线。
  */
 export class FieldWorld {
@@ -57,10 +57,10 @@ export class FieldWorld {
     this.sun = new THREE.DirectionalLight('#fff0cd', 3.12);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
-    this.sun.shadow.camera.left = -44;
-    this.sun.shadow.camera.right = 44;
-    this.sun.shadow.camera.top = 44;
-    this.sun.shadow.camera.bottom = -44;
+    this.sun.shadow.camera.left = -58;
+    this.sun.shadow.camera.right = 58;
+    this.sun.shadow.camera.top = 48;
+    this.sun.shadow.camera.bottom = -48;
     this.sun.shadow.camera.near = 1;
     this.sun.shadow.camera.far = 160;
     this.sun.shadow.bias = -0.00032;
@@ -129,7 +129,7 @@ export class FieldWorld {
     this.clock += dt;
     this.sky.update(time, camera);
     this.terrain.update(time);
-    this.crops.update(time);
+    this.crops.update(time, dt);
     this.buildings.update(time);
 
     this.sun.target.position.set(playerPosition.x, 0.4, playerPosition.z);

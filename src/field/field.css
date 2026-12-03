@@ -168,12 +168,21 @@
 
 .field-roster {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px 10px;
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   margin: 9px 0 0;
-  padding: 0;
+  padding: 0 3px 0 0;
   list-style: none;
+  pointer-events: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(218, 186, 127, 0.45) transparent;
 }
+
+.field-roster::-webkit-scrollbar { width: 4px; }
+.field-roster::-webkit-scrollbar-thumb { background: rgba(218, 186, 127, 0.4); }
 
 .field-roster__item {
   display: flex;
@@ -250,6 +259,16 @@
   box-shadow: 0 0 10px rgba(241, 220, 169, 0.42);
 }
 
+/* 采摘篮 */
+.field-watch__head small #fieldBasket {
+  float: right;
+  margin-left: 10px;
+  color: var(--gold-light);
+  font-family: var(--serif);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
 /* 底部提示与就近作物 */
 .field-control-hint {
   position: absolute;
@@ -305,6 +324,14 @@
   opacity: 1;
   visibility: visible;
   transform: translateY(0);
+}
+
+.field-nearby em {
+  color: rgba(241, 220, 169, 0.58);
+  font-family: var(--sans);
+  font-size: 9px;
+  font-style: normal;
+  letter-spacing: 0.08em;
 }
 
 .field-nearby > span {
@@ -789,12 +816,15 @@
   }
 
   .field-watch__head small {
-    display: none;
+    display: block;
+    margin-top: 5px;
+    font-size: 9px;
   }
 
   .field-roster {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1px 7px;
+    max-height: 174px;
     margin-top: 6px;
   }
 
@@ -829,7 +859,7 @@
   }
 
   .field-toast {
-    top: max(305px, calc(env(safe-area-inset-top) + 290px));
+    top: max(344px, calc(env(safe-area-inset-top) + 328px));
     right: max(16px, env(safe-area-inset-right));
     left: auto;
     bottom: auto;

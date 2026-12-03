@@ -5,13 +5,14 @@ import { FieldWorld } from './FieldWorld.js';
 import { PlayerControls } from '../game/Controls.js';
 import { VirtualJoystick } from '../game/VirtualJoystick.js';
 import { AudioEngine } from '../game/Audio.js';
+import { HarvestHand } from './HarvestHand.js';
 
 const POINTER_COARSE = window.matchMedia?.('(pointer: coarse)')?.matches;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * 田畴篇：从南岸过桥，沿田埂认识十八种常用农作物。
- * 与农场篇一样是漫步与见闻收集；没有计时，也不播放脚步声。
+ * 田畴篇：从南岸过桥，沿田埂认识谷物、蔬果与果树。
+ * 走近可记入图鉴，点击/轻点作物可采摘；没有计时，也不播放脚步声。
  */
 export class FieldGame {
   constructor(canvas) {
@@ -26,6 +27,10 @@ export class FieldGame {
     this.discoveryEnabled = false;
     this.toastTimer = null;
     this.hintAccumulator = 0;
+    this.harvesting = false;
+    this.harvestedCount = 0;
+    this.pointerStart = null;
+    this.raycaster = new THREE.Raycaster();
     this.audio = new AudioEngine();
     this.audioStarted = false;
 
@@ -36,6 +41,7 @@ export class FieldGame {
       hud: document.querySelector('#fieldHud'),
       roster: document.querySelector('#fieldRoster'),
       progress: document.querySelector('#fieldProgress'),
+      basket: document.querySelector('#fieldBasket'),
       near: document.querySelector('#fieldNearby'),
       toast: document.querySelector('#fieldToast'),
       complete: document.querySelector('#fieldComplete'),
@@ -70,6 +76,8 @@ export class FieldGame {
     });
     this.controls.setStart(FIELD.spawn.x, FIELD.spawn.z, FIELD.spawn.yaw, FIELD.spawn.pitch);
     this.controls.setEnabled(false);
+    this.hand = new HarvestHand(this.world.camera, { scale: this.mobile ? 0.42 : 0.6 });
+    this.hand.setVisible(false);
 
     this.joystick = new VirtualJoystick({
       element: this.el.joystick,
@@ -96,6 +104,7 @@ export class FieldGame {
       </li>
     `).join('');
     this.el.progress.textContent = `0 / ${FIELD_CROPS.length}`;
+    if (this.el.basket) this.el.basket.textContent = '采摘篮 0';
   }
 
   bind() {
@@ -105,7 +114,60 @@ export class FieldGame {
     window.addEventListener('keydown', (event) => {
       if (event.code === 'KeyM') this.toggleSound();
     });
+    this.canvas.addEventListener('pointerdown', (event) => {
+      if (this.state !== 'playing' || event.isPrimary === false) return;
+      this.pointerStart = { x: event.clientX, y: event.clientY, time: performance.now() };
+    });
+    this.canvas.addEventListener('pointerup', (event) => {
+      if (!this.pointerStart || this.state !== 'playing') return;
+      const start = this.pointerStart;
+      this.pointerStart = null;
+      const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
+      if (moved > 9 || performance.now() - start.time > 700) return;
+      this.tryHarvest(event.clientX, event.clientY);
+    });
+    this.canvas.addEventListener('pointercancel', () => { this.pointerStart = null; });
   }
+
+  tryHarvest(clientX, clientY) {
+    if (this.harvesting || !this.controls.enabled) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.raycaster.setFromCamera(ndc, this.world.camera);
+    const hit = this.world.crops.pick(this.raycaster);
+    if (!hit) return;
+    const dx = hit.point.x - this.controls.position.x;
+    const dz = hit.point.z - this.controls.position.z;
+    if (Math.hypot(dx, dz) > 8.5) {
+      this.showToast('还差几步', '再走近这块田，伸手才够得着。', 'reach');
+      return;
+    }
+    this.harvesting = true;
+    this.hand.grab();
+    this.world.crops.highlight(hit.entry, hit.instanceId, 1.0);
+    // 用真实时间落下采摘结果；低帧率设备上也不至于让作物一直挂着高亮。
+    window.setTimeout(() => {
+      if (!this.world.crops.harvest(hit.entry, hit.instanceId)) {
+        this.harvesting = false;
+        return;
+      }
+      this.harvestedCount += 1;
+      if (this.el.basket) this.el.basket.textContent = `采摘篮 ${this.harvestedCount}`;
+      const crop = hit.entry.crop;
+      this.discover(crop);
+      this.showToast(`采得 ${crop.label}`, `${crop.epithet} · ${crop.description}`, 'harvest');
+      if (this.audioStarted && this.audio.enabled) {
+        const now = this.audio.now();
+        this.audio.note(523.25, now, 0.18, 0.02, 'sine');
+        this.audio.note(783.99, now + 0.07, 0.25, 0.014, 'sine');
+      }
+      window.setTimeout(() => { this.harvesting = false; }, 420);
+    }, 650);
+  }
+
 
   async boot() {
     await wait(500);
@@ -130,6 +192,7 @@ export class FieldGame {
     this.discoveryEnabled = true;
     this.el.hud?.classList.add('is-active');
     this.joystick.setEnabled(this.mobile);
+    this.hand.setVisible(true);
     try {
       await this.audio.start();
       this.audioStarted = true;
@@ -138,7 +201,7 @@ export class FieldGame {
     } catch {
       this.audioStarted = false;
     }
-    this.showToast('田畴 · 十八样农事', '沿田埂走一圈，走近每一块作物田，记下它们的名字。', 'intro');
+    this.showToast('田畴 · 满圃农事', '沿田埂走一圈，走近作物记下名字；看到中意的，点一下就能采摘。', 'intro');
   }
 
   resume() {
@@ -147,6 +210,7 @@ export class FieldGame {
     this.controls.setEnabled(true);
     this.discoveryEnabled = true;
     this.joystick.setEnabled(this.mobile);
+    this.hand.setVisible(true);
   }
 
   async toggleSound() {
@@ -200,7 +264,7 @@ export class FieldGame {
     if (this.el.near) {
       if (nearest && nearestDist < 9.5) {
         const seen = this.seen.has(nearest.id);
-        this.el.near.innerHTML = `<span>${seen ? '已记' : '附近'}</span>${nearest.label} · ${nearest.epithet}`;
+        this.el.near.innerHTML = `<span>${seen ? '已记' : '附近'}</span>${nearest.label} · ${nearest.epithet}<em>点击采摘</em>`;
         this.el.near.classList.add('is-visible');
         this.el.near.classList.toggle('is-seen', seen);
       } else {
@@ -215,6 +279,7 @@ export class FieldGame {
     this.discoveryEnabled = false;
     this.controls.setEnabled(false);
     this.joystick.setEnabled(false);
+    this.hand.setVisible(false);
     if (this.el.completeList) {
       this.el.completeList.innerHTML = FIELD_CROPS.map((crop) => `<span>${crop.label} · ${crop.epithet}</span>`).join('');
     }
@@ -245,6 +310,7 @@ export class FieldGame {
       this.controls.update(dt, this.time);
     }
     this.joystick.setEnabled(this.mobile && this.state === 'playing' && this.controls.enabled);
+    this.hand.update(dt, this.time);
     this.updateDiscovery(dt);
     this.world.update(dt, this.time, this.world.camera, this.controls.position);
     this.world.render();
