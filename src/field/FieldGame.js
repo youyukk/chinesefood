@@ -29,6 +29,8 @@ export class FieldGame {
     this.harvesting = false;
     this.harvestedCount = 0;
     this.pointerStart = null;
+    this.hovered = null;
+    this.lastHoverRay = 0;
     this.raycaster = new THREE.Raycaster();
     this.audio = new AudioEngine();
     this.audioStarted = false;
@@ -48,6 +50,7 @@ export class FieldGame {
       continue: document.querySelector('#fieldContinue'),
       sound: document.querySelector('#fieldSound'),
       joystick: document.querySelector('#fieldJoystick'),
+      cursor: document.querySelector('#fieldCursor'),
     };
 
     this.nav = new FieldNav();
@@ -76,6 +79,8 @@ export class FieldGame {
     this.controls.setStart(FIELD.spawn.x, FIELD.spawn.z, FIELD.spawn.yaw, FIELD.spawn.pitch);
     this.controls.setEnabled(false);
 
+    this.setupCursor();
+
     this.joystick = new VirtualJoystick({
       element: this.el.joystick,
       onChange: (x, z) => this.controls.setJoystickMove(x, z),
@@ -89,6 +94,72 @@ export class FieldGame {
     this.loop = this.loop.bind(this);
     this.frameId = requestAnimationFrame(this.loop);
     this.boot();
+  }
+
+  setupCursor() {
+    this.cursorEl = this.el.cursor;
+    if (this.mobile || !this.cursorEl) return;
+    document.body.classList.add('field-cursor-active');
+    this.cursorEl.classList.add('is-visible');
+    this.onCursorMove = (event) => {
+      if (event.pointerType === 'touch') return;
+      this.moveCursor(event.clientX, event.clientY);
+      if (event.target === this.canvas && this.state === 'playing') {
+        this.updateHover(event.clientX, event.clientY);
+      } else {
+        this.clearHover();
+      }
+    };
+    this.onCursorLeave = () => {
+      this.cursorEl.classList.remove('is-visible');
+      this.clearHover();
+    };
+    this.onCursorEnter = () => this.cursorEl.classList.add('is-visible');
+    window.addEventListener('pointermove', this.onCursorMove, { passive: true });
+    document.addEventListener('pointerleave', this.onCursorLeave);
+    document.addEventListener('pointerenter', this.onCursorEnter);
+  }
+
+  moveCursor(x, y) {
+    if (!this.cursorEl) return;
+    this.cursorEl.style.transform = `translate3d(${x - 19}px, ${y - 3}px, 0)`;
+  }
+
+  updateHover(clientX, clientY) {
+    if (!this.cursorEl || this.state !== 'playing') return;
+    const now = performance.now();
+    if (now - this.lastHoverRay < 55) return;
+    this.lastHoverRay = now;
+    const rect = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.raycaster.setFromCamera(ndc, this.world.camera);
+    const hit = this.world.crops.pick(this.raycaster);
+    if (!hit) {
+      this.clearHover();
+      return;
+    }
+    if (!this.hovered || this.hovered.entry !== hit.entry || this.hovered.instanceId !== hit.instanceId) {
+      if (this.hovered) this.world.crops.fadeHighlight(this.hovered.entry, 0.16);
+      this.hovered = { entry: hit.entry, instanceId: hit.instanceId };
+      this.cursorEl.classList.add('is-over-crop');
+    }
+    this.world.crops.refreshHighlight(hit.entry, hit.instanceId, 0.8);
+  }
+
+  clearHover() {
+    if (this.hovered) this.world.crops.fadeHighlight(this.hovered.entry, 0.16);
+    this.hovered = null;
+    this.cursorEl?.classList.remove('is-over-crop');
+  }
+
+  clenchCursor() {
+    if (!this.cursorEl) return;
+    this.cursorEl.classList.remove('is-grabbing');
+    void this.cursorEl.offsetWidth;
+    this.cursorEl.classList.add('is-grabbing');
   }
 
   renderRoster() {
@@ -120,7 +191,7 @@ export class FieldGame {
       const start = this.pointerStart;
       this.pointerStart = null;
       const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
-      if (moved > 9 || performance.now() - start.time > 700) return;
+      if (moved > 9) return;
       this.tryHarvest(event.clientX, event.clientY);
     });
     this.canvas.addEventListener('pointercancel', () => { this.pointerStart = null; });
@@ -144,11 +215,14 @@ export class FieldGame {
     }
     this.harvesting = true;
     // 先留下金色残影，再把这一株从田里摘掉；残影由动画帧自动淡出。
-    this.world.crops.highlight(hit.entry, hit.instanceId, 1.0);
+    this.world.crops.refreshHighlight(hit.entry, hit.instanceId, 1.0);
+    this.hovered = null;
+    this.cursorEl?.classList.remove('is-over-crop');
     if (!this.world.crops.harvest(hit.entry, hit.instanceId)) {
       this.harvesting = false;
       return;
     }
+    this.clenchCursor();
     this.harvestedCount += 1;
     if (this.el.basket) this.el.basket.textContent = `采摘篮 ${this.harvestedCount}`;
     const crop = hit.entry.crop;
@@ -301,6 +375,9 @@ export class FieldGame {
       this.controls.update(dt, this.time);
     }
     this.joystick.setEnabled(this.mobile && this.state === 'playing' && this.controls.enabled);
+    if (this.hovered && this.state === 'playing') {
+      this.world.crops.refreshHighlight(this.hovered.entry, this.hovered.instanceId, 0.8);
+    }
     this.updateDiscovery(dt);
     this.world.update(dt, this.time, this.world.camera, this.controls.position);
     this.world.render();

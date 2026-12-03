@@ -180,6 +180,23 @@ export class FieldCrops {
     return group;
   }
 
+  refreshHighlight(entry, instanceId, duration = 1.0) {
+    if (!entry || entry.harvested.has(instanceId)) return null;
+    if (entry.highlighted) {
+      entry.highlighted.userData.life = duration;
+      entry.highlighted.userData.maxLife = duration;
+      return entry.highlighted;
+    }
+    return this.highlight(entry, instanceId, duration);
+  }
+
+  fadeHighlight(entry, duration = 0.16) {
+    if (entry?.highlighted) {
+      entry.highlighted.userData.life = Math.min(entry.highlighted.userData.life, duration);
+      entry.highlighted.userData.maxLife = Math.max(entry.highlighted.userData.maxLife, duration);
+    }
+  }
+
   harvest(entry, instanceId) {
     if (!entry || entry.harvested.has(instanceId)) return false;
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
