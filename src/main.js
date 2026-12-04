@@ -1,5 +1,6 @@
 import './styles.css';
 import { initSceneMenu } from './scene-menu.js';
+import { initI18n } from './i18n/index.js';
 import { Game } from './game/Game.js';
 
 const canvas = document.querySelector('#game-canvas');
@@ -25,11 +26,13 @@ if (!canvas) {
   if (loading) loading.classList.add('is-done');
 } else {
   try {
-    initSceneMenu();
-    const game = new Game(canvas);
-    if (import.meta.hot) {
-      import.meta.hot.dispose(() => game.destroy?.());
-    }
+    initI18n().finally(() => {
+      initSceneMenu();
+      const game = new Game(canvas);
+      if (import.meta.hot) {
+        import.meta.hot.dispose(() => game.destroy?.());
+      }
+    });
   } catch (error) {
     console.error(error);
     const fallback = document.querySelector('#webglFallback');

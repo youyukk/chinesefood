@@ -5,6 +5,9 @@ import { PlayerControls } from './Controls.js';
 import { AudioEngine } from './Audio.js';
 import { UI } from '../ui/UI.js';
 import { RECIPES, getRecipeById, catchRequirements } from '../data/recipes.js';
+import { pendingRecipe, rerollPendingRecipe, buildPath, beginJourney, activeRecipe, loadJourney, markSceneComplete, advanceScene, nextScene, currentScene, beginScene, pauseScene, sceneUrl } from '../journey/index.js';
+import { composedDishName } from '../i18n/ingredients.js';
+import { t, sceneLabel, localizeCuisine } from '../i18n/index.js';
 import { LAYOUT, isInPond } from '../world/layout.js';
 import { VirtualJoystick } from './VirtualJoystick.js';
 import { clamp } from '../utils.js';
@@ -66,6 +69,7 @@ export class Game {
     });
     this.ui.syncSound(false);
     this.ui.setLoadingProgress(16);
+    this.renderLandingRecommend();
 
     this.audio = new AudioEngine();
 
@@ -142,6 +146,38 @@ export class Game {
     };
   }
 
+  renderLandingRecommend() {
+    const content = document.querySelector('.landing-content');
+    if (!content || content.querySelector('.landing-recommend')) return;
+    const box = document.createElement('div');
+    box.className = 'landing-recommend';
+    content.insertBefore(box, content.querySelector('.landing-actions'));
+    const render = () => {
+      const forced = this.forcedRecipeId ? getRecipeById(this.forcedRecipeId) : null;
+      const recipe = forced || pendingRecipe();
+      const path = buildPath(recipe).map((scene) => sceneLabel(scene)).join(' → ');
+      const reroll = forced ? '' : `<button type="button">${t('reroll')}</button>`;
+      box.innerHTML = `<span class="landing-recommend__kicker">${t('randomRecipe')}</span>
+        <strong>${composedDishName(recipe)}</strong>
+        <small>${localizeCuisine(recipe.cuisine)} · ${recipe.scenes.map((s) => sceneLabel(s)).join(' · ')}</small>
+        <em>${path}</em>
+        ${reroll}`;
+      const startLabel = document.querySelector('#startJourney .brush-button__text');
+      if (startLabel) {
+        const first = buildPath(recipe)[0];
+        startLabel.textContent = recipe.ingredients.some((i) => i.source === 'pond') ? t('enterPond') : `${t('nextScene')} · ${sceneLabel(first)}`;
+      }
+      box.querySelector('button')?.addEventListener('click', () => { rerollPendingRecipe(); render(); });
+    };
+    render();
+    if (!document.querySelector('#landing-recommend-style')) {
+      const style = document.createElement('style');
+      style.id = 'landing-recommend-style';
+      style.textContent = `.landing-recommend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px;padding:9px 12px;max-width:560px;border:1px solid rgba(213,183,126,.35);background:rgba(16,28,24,.42);backdrop-filter:blur(8px);color:#e9d8b6;font-size:11px}.landing-recommend__kicker{font-size:8px;letter-spacing:.16em;color:#c8ad77;text-transform:uppercase}.landing-recommend strong{font-family:"Songti SC",serif;font-size:15px;color:#f2dfb8}.landing-recommend small{color:rgba(233,216,182,.6)}.landing-recommend em{color:#cdb27a;font-style:normal;font-size:9px;letter-spacing:.08em}.landing-recommend button{margin-left:auto;border:0;background:transparent;color:#d9b46c;font:inherit;font-size:10px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}@media(max-width:820px){.landing-recommend{margin-bottom:12px}.landing-recommend strong{font-size:13px}.landing-recommend small,.landing-recommend em{width:100%}}`;
+      document.head.append(style);
+    }
+  }
+
   async boot() {
     this.ui.setLoadingProgress(92, '正在唤醒鱼群');
     this.state = 'landing';
@@ -164,13 +200,12 @@ export class Game {
       const forced = getRecipeById(forceId);
       if (forced) return forced;
     }
-    let pool = RECIPES.filter((recipe) => recipe.id !== this.lastRecipeId);
-    // 第一轮优先一道简单的小鲜，让第一次入塘有从容看风景的余地。
+    let pool = RECIPES.filter((recipe) => recipe.id !== this.lastRecipeId && recipe.ingredients.some((i) => i.source === 'pond'));
     if (this.roundNumber === 0) {
       const easy = pool.filter((recipe) => recipe.difficulty === 1);
       if (easy.length) pool = easy;
     }
-    if (!pool.length) pool = RECIPES;
+    if (!pool.length) pool = RECIPES.filter((recipe) => recipe.ingredients.some((i) => i.source === 'pond'));
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
@@ -207,9 +242,14 @@ export class Game {
 
   async handleStartJourney() {
     if (this.state !== 'landing' || this.transitioning) return;
+    const activeJourney = loadJourney();
+    if (activeJourney && !activeJourney.completed && currentScene(activeJourney) !== 'fish') {
+      window.location.href = sceneUrl(currentScene(activeJourney));
+      return;
+    }
     this.startAmbience();
     this.transitioning = true;
-    const recipe = this.pickRecipe(this.forcedRecipeId);
+    const recipe = this.forcedRecipeId ? (getRecipeById(this.forcedRecipeId) || pendingRecipe()) : pendingRecipe();
     this.currentRecipe = recipe;
     this.ui.hideLanding();
     this.ui.showBriefing(recipe);
@@ -237,6 +277,13 @@ export class Game {
 
   async startRound(recipe, { fromBoot = false } = {}) {
     if (!recipe || this.transitioning) return;
+    const journey = beginJourney(recipe);
+    if (!recipe.ingredients.some((i) => i.source === 'pond')) {
+      const first = journey?.path?.[0] || 'kitchen';
+      window.location.href = sceneUrl(first);
+      return;
+    }
+    beginScene('fish');
     this.transitioning = true;
     const token = ++this.transitionId;
     this.clearGameTimers();
@@ -328,6 +375,15 @@ export class Game {
 
   async handleNextRound() {
     if (this.state !== 'result' || this.transitioning) return;
+    if (activeRecipe()) {
+      markSceneComplete('fish');
+      const updated = advanceScene();
+      const destination = updated ? currentScene(updated) : null;
+      if (destination) {
+        window.location.href = sceneUrl(destination);
+        return;
+      }
+    }
     this.transitioning = true;
     const token = ++this.transitionId;
     this.clearGameTimers();
@@ -644,12 +700,21 @@ export class Game {
     this.completionTimer = window.setTimeout(() => {
       if (this.state !== 'completing') return;
       this.state = 'result';
+      markSceneComplete('fish');
+      pauseScene('fish');
       this.ui.showResult({
         recipe: this.currentRecipe,
         elapsed: completedElapsed,
         inventory: this.inventory,
         grade,
       });
+      const upcoming = activeRecipe() ? nextScene() : null;
+      if (upcoming) {
+        const label = document.querySelector('#nextDishButton .brush-button__text');
+        if (label) label.textContent = `${t('goNext')} · ${sceneLabel(upcoming)}`;
+        const lead = document.querySelector('.result-lead');
+        if (lead && upcoming !== 'kitchen') lead.textContent = `${t('sceneDone')} · ${sceneLabel(upcoming)}`;
+      }
       this.audio.success();
     }, 1450);
   }

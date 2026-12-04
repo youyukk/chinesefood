@@ -6,6 +6,10 @@ import { PlayerControls } from '../game/Controls.js';
 import { VirtualJoystick } from '../game/VirtualJoystick.js';
 import { AudioEngine } from '../game/Audio.js';
 import { FarmHand } from './FarmHand.js';
+import { mountJourneyHud } from '../journey/hud.js';
+import { markCollected } from '../journey/index.js';
+import { t, locale } from '../i18n/index.js';
+import { ingredientLabel } from '../i18n/ingredients.js';
 
 const POINTER_COARSE = window.matchMedia?.('(pointer: coarse)')?.matches;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -86,6 +90,7 @@ export class FarmGame {
     this.hand = new FarmHand(this.world.camera, { scale: 0.2 });
     this.hand.setVisible(false);
     this.setupPointerHand();
+    mountJourneyHud('farm');
 
     this.joystick = new VirtualJoystick({
       element: this.el.joystick,
@@ -188,7 +193,7 @@ export class FarmGame {
       this.hovered = hit;
       this.world.animals.setHover(hit.animal);
       if (this.el.near) {
-        this.el.near.innerHTML = `<span>目标</span>${hit.animal.meta.label} · ${hit.animal.meta.epithet}<em>点击抓取</em>`;
+        this.el.near.innerHTML = `<span>${t('target')}</span>${hit.animal.meta.label} · ${hit.animal.meta.epithet}<em>${t('clickCatch')}</em>`;
         this.el.near.classList.add('is-visible');
         this.el.near.classList.add('is-target');
       }
@@ -212,6 +217,7 @@ export class FarmGame {
     this.world.animals.clearHover();
     this.hand.grab();
     this.updateCapturedUi();
+    markCollected('farm', animal.type, 1);
     this.handleDiscover(animal.meta);
     this.showToast(`捕到 ${animal.meta.label}`, `${animal.meta.epithet} · 已从这片林间带走。`, 'capture');
     if (this.audioStarted && this.audio.enabled) {
@@ -222,7 +228,7 @@ export class FarmGame {
   }
 
   updateCapturedUi() {
-    if (this.el.captured) this.el.captured.textContent = `捕获 ${this.capturedCount} / ${FARM_TOTAL_ANIMALS}`;
+    if (this.el.captured) this.el.captured.textContent = `${t('caught')} ${this.capturedCount} / ${FARM_TOTAL_ANIMALS}`;
   }
 
   renderRoster() {
@@ -230,7 +236,7 @@ export class FarmGame {
     this.el.roster.innerHTML = FARM_ANIMALS.map((meta, index) => `
       <li class="farm-roster__item" data-species="${meta.id}">
         <span class="farm-roster__mark">${String(index + 1).padStart(2, '0')}</span>
-        <span class="farm-roster__text"><b>${meta.label}</b><small>${meta.epithet}</small></span>
+        <span class="farm-roster__text"><b>${locale() === 'zh' ? meta.label : ingredientLabel({ key: `farm:${meta.id}` })}</b><small>${locale() === 'zh' ? meta.epithet : t('farm')}</small></span>
         <i aria-hidden="true"></i>
       </li>
     `).join('');
@@ -374,7 +380,7 @@ export class FarmGame {
     if (this.hovered) return;
     if (best && bestD < 6.4) {
       const seen = this.seen.has(best.type);
-      this.el.near.innerHTML = `<span>${seen ? '已记' : '附近'}</span>${best.meta.label} · ${best.meta.epithet}`;
+      this.el.near.innerHTML = `<span>${seen ? t('seen') : t('nearby')}</span>${best.meta.label} · ${best.meta.epithet}`;
       this.el.near.classList.add('is-visible');
       this.el.near.classList.toggle('is-seen', seen);
     } else {

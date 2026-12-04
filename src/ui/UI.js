@@ -1,5 +1,7 @@
 import { SPECIES, SPECIES_LIST } from '../data/species.js';
 import { catchRequirements } from '../data/recipes.js';
+import { composedDishName, localizedSteps, ingredientLabel, unitLabel, seasoningLabel } from '../i18n/ingredients.js';
+import { t, locale, sceneLabel, localizeCuisine, localizeMethod } from '../i18n/index.js';
 import { formatTime } from '../utils.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -165,46 +167,53 @@ export class UI {
   }
 
   renderBriefing(recipe) {
-    const mainIngredient = recipe.ingredients.find((ingredient) => ingredient.source === 'pond');
-    const mainSpecies = SPECIES[mainIngredient.species];
+    const mainIngredient = recipe.ingredients.find((ingredient) => ingredient.source === 'pond')
+      || recipe.ingredients.find((ingredient) => ingredient.source !== 'pantry')
+      || recipe.ingredients[0];
+    const mainSpecies = mainIngredient?.species ? SPECIES[mainIngredient.species] : null;
+    const sourceText = (ingredient) => ingredient.source === 'pond' ? t('fish')
+      : ingredient.source === 'farm' ? t('farmSource') : ingredient.source === 'field' ? t('fieldSource') : t('pantry');
+    const glyphFor = (ingredient) => mainSpecies?.char && ingredient.source === 'pond'
+      ? mainSpecies.char : (ingredientLabel(ingredient) || ingredient.name || '膳').slice(0, 1);
     const ingredients = recipe.ingredients.map((ingredient) => {
       const isPantry = ingredient.source === 'pantry';
-      const glyph = isPantry ? ingredient.name.slice(0, 1) : SPECIES[ingredient.species].char;
       return `
         <li class="${isPantry ? 'is-pantry' : ''}">
-          <span class="ingredient-glyph">${glyph}</span>
+          <span class="ingredient-glyph">${glyphFor(ingredient)}</span>
           <div class="ingredient-info">
-            <strong>${ingredient.name}</strong>
-            <span>${isPantry ? '厨房常备' : '鱼塘 · 主料'}</span>
+            <strong>${ingredientLabel(ingredient) || ingredient.name}</strong>
+            <span>${isPantry ? t('pantry') : sourceText(ingredient)}</span>
             <i class="ingredient-sep"></i>
-            <span>${ingredient.amount} ${ingredient.unit}</span>
+            <span>${ingredient.amount} ${unitLabel(ingredient.unit)}</span>
           </div>
-          <span class="ingredient-source ${isPantry ? 'is-pantry' : ''}">${isPantry ? '常备' : '今捕'}</span>
+          <span class="ingredient-source ${isPantry ? 'is-pantry' : ''}">${isPantry ? t('pantry') : t('required')}</span>
         </li>`;
     }).join('');
 
-    const seasonings = recipe.seasonings.map((item) => `<span>${item}</span>`).join('');
-    const steps = recipe.steps.map((step, index) => `
+    const seasonings = recipe.seasonings.map((item) => `<span>${seasoningLabel(item)}</span>`).join('');
+    const steps = localizedSteps(recipe).map((step, index) => `
       <li><b>${String(index + 1).padStart(2, '0')}</b><p>${step}</p></li>
     `).join('');
+    const dishName = composedDishName(recipe);
+    const hasPond = recipe.ingredients.some((ingredient) => ingredient.source === 'pond');
 
     this.el.briefingContent.innerHTML = `
       <div class="brief-hero">
         <div class="brief-hero__left">
-          <span class="eyebrow eyebrow--paper">今日鲜味 · 塘上菜单</span>
-          <h2 class="brief-name">${recipe.name}</h2>
-          <p class="brief-pinyin">${recipe.pinyin}</p>
-          <p class="brief-story">${recipe.story}</p>
+          <span class="eyebrow eyebrow--paper">${t('journey')}</span>
+          <h2 class="brief-name">${dishName}</h2>
+          <p class="brief-pinyin">${locale() === 'zh' ? recipe.pinyin : `${localizeCuisine(recipe.cuisine)} · ${localizeMethod(recipe.cookingMethod)}`}</p>
+          <p class="brief-story">${locale() === 'zh' ? (hasPond ? recipe.story : t('noPondSkip')) : (hasPond ? `${t('journey')} · ${localizeCuisine(recipe.cuisine)}` : t('noPondSkip'))}</p>
           <div class="brief-meta">
-            <div class="brief-meta__item"><span>菜系</span><strong>${recipe.cuisine}</strong></div>
-            <div class="brief-meta__item"><span>烹饪</span><strong>${recipe.cookingMethod}</strong></div>
-            <div class="brief-meta__item"><span>难度</span><strong>${difficultyMarkup(recipe.difficulty)}<em style="font-style:normal;margin-left:8px;font-size:11px;color:rgba(77,88,72,.5)">${recipe.difficultyLabel}</em></strong></div>
-            <div class="brief-meta__item"><span>限时</span><strong>${formatTime(recipe.timeLimit)}</strong></div>
+            <div class="brief-meta__item"><span>${t('cuisine')}</span><strong>${localizeCuisine(recipe.cuisine)}</strong></div>
+            <div class="brief-meta__item"><span>${t('method')}</span><strong>${localizeMethod(recipe.cookingMethod)}</strong></div>
+            <div class="brief-meta__item"><span>${t('difficulty')}</span><strong>${difficultyMarkup(recipe.difficulty)}<em style="font-style:normal;margin-left:8px;font-size:11px;color:rgba(77,88,72,.5)">${locale() === 'zh' ? recipe.difficultyLabel : ''}</em></strong></div>
+            <div class="brief-meta__item"><span>${t('timeLimit')}</span><strong>${formatTime(recipe.timeLimit)}</strong></div>
           </div>
         </div>
         <div class="dish-plate" aria-hidden="true">
-          <span class="dish-plate__char">${mainSpecies.char}</span>
-          <p class="dish-plate__caption">${recipe.cuisine} · ${recipe.cookingMethod}</p>
+          <span class="dish-plate__char">${mainSpecies?.char || '膳'}</span>
+          <p class="dish-plate__caption">${localizeCuisine(recipe.cuisine)} · ${localizeMethod(recipe.cookingMethod)}</p>
           <span class="plate-leaf plate-leaf--one"></span>
           <span class="plate-leaf plate-leaf--two"></span>
           <span class="plate-leaf plate-leaf--three"></span>
@@ -213,29 +222,29 @@ export class UI {
       </div>
       <div class="brief-body">
         <section class="brief-block">
-          <header class="brief-block__head"><h3>所需食材</h3><span>INGREDIENTS</span></header>
+          <header class="brief-block__head"><h3>${t('ingredients')}</h3><span>INGREDIENTS</span></header>
           <ul class="ingredient-list">${ingredients}</ul>
-          <p class="sauce-label">调味 · SEASONING</p>
+          <p class="sauce-label">${t('seasoning')}</p>
           <div class="seasoning-row">${seasonings}</div>
         </section>
         <section class="brief-block">
-          <header class="brief-block__head"><h3>烹饪方法</h3><span>${recipe.cookingMethod.toUpperCase()}</span></header>
+          <header class="brief-block__head"><h3>${t('method')}</h3><span>${localizeMethod(recipe.cookingMethod)}</span></header>
           <ol class="method-list">${steps}</ol>
-          <p class="brief-plating">「${recipe.plating}」</p>
+          ${locale() === 'zh' ? `<p class="brief-plating">「${recipe.plating}」</p>` : ''}
         </section>
       </div>
       <footer class="brief-footer">
         <div class="brief-time">
           <span class="brief-time__ring">${recipe.timeLimit}</span>
-          <p>从入塘起计时<strong>鲜材不等人，慢火不候客</strong></p>
+          <p>${hasPond ? t('sceneTime') : t('noPondSkip')}<strong>${t('journey')}</strong></p>
         </div>
         <div>
           <button class="brush-button" type="button" data-begin-round>
             <span class="brush-button__ink"></span>
-            <span class="brush-button__text">开始备菜</span>
+            <span class="brush-button__text">${t('startJourney')}</span>
             <span class="brush-button__arrow">→</span>
           </button>
-          <p class="brief-note">计时开始后，请在限定时间内备齐所有鱼塘主料</p>
+          <p class="brief-note">${hasPond ? t('needThisScene') : t('noPondSkip')}</p>
         </div>
       </footer>
     `;
@@ -246,16 +255,16 @@ export class UI {
     this.requirements = catchRequirements(recipe);
     this.inventory = { ...inventory };
     this.rows.clear();
-    this.el.hudDish.textContent = recipe.name;
-    this.el.hudDishMeta.textContent = `${recipe.cuisine} · ${recipe.cookingMethod} · ${recipe.difficultyLabel}`;
+    this.el.hudDish.textContent = composedDishName(recipe);
+    this.el.hudDishMeta.textContent = `${localizeCuisine(recipe.cuisine)} · ${localizeMethod(recipe.cookingMethod)}`;
     const rows = this.requirements.map((req) => {
       const species = SPECIES[req.species];
       return `
         <div class="ingredient-row" data-species="${req.species}">
           <span class="ingredient-icon">${species.char}</span>
           <div class="ingredient-copy">
-            <strong>${req.name}</strong>
-            <span>${species.habitat} · 待捕</span>
+            <strong>${ingredientLabel({ key: `fish:${req.species}`, source: 'pond', species: req.species }) || req.name}</strong>
+            <span>${t('fish')} · ${t('required')}</span>
           </div>
           <div class="ingredient-count"><b data-count>0</b><span>/${req.count}</span></div>
         </div>`;
@@ -269,7 +278,7 @@ export class UI {
       .filter((ingredient) => ingredient.source === 'pantry')
       .map((ingredient) => ingredient.name);
     const pantry = unique([...pantryNames, ...recipe.seasonings.slice(0, 2)]);
-    this.el.pantryPreview.textContent = pantry.slice(0, 4).join(' · ') + (pantry.length > 4 ? ' 等' : '');
+    this.el.pantryPreview.textContent = pantry.slice(0, 4).map((name) => seasoningLabel(name)).join(' · ') + (pantry.length > 4 ? ' …' : '');
 
     this.refreshInventory(false);
     if (this.el.basketCount) this.el.basketCount.textContent = '0';
@@ -472,11 +481,11 @@ export class UI {
     const requiredIds = new Set(requirements.map((req) => req.species));
     const caughtEntries = Object.entries(inventory).filter(([, count]) => count > 0);
     const total = caughtEntries.reduce((sum, [, count]) => sum + count, 0);
-    this.el.resultLead.textContent = `一篓水灵鲜货已经备好。今日这味「${recipe.name}」，只差灶上那一把火。`;
+    this.el.resultLead.textContent = `一篓水灵鲜货已经备好。今日这味「${composedDishName(recipe)}」，只差灶上那一把火。`;
     this.el.resultTime.textContent = formatTime(Math.max(0, elapsed));
     this.el.resultCatch.textContent = `${total} 件`;
     this.el.resultGrade.textContent = grade;
-    this.el.resultDishName.textContent = recipe.name;
+    this.el.resultDishName.textContent = composedDishName(recipe);
     const chips = [];
     for (const req of requirements) {
       const species = SPECIES[req.species];
@@ -509,7 +518,7 @@ export class UI {
   }
 
   showFail({ recipe, elapsed, progress, total }) {
-    this.el.failLead.textContent = `暮色漫过塘面，今日这味「${recipe.name}」终究没赶上晚饭。`;
+    this.el.failLead.textContent = `暮色漫过塘面，今日这味「${composedDishName(recipe)}」终究没赶上晚饭。`;
     this.el.failProgress.textContent = `${progress} / ${total}`;
     this.el.failTime.textContent = formatTime(elapsed);
     this.el.failScreen.classList.remove('is-inactive');

@@ -5,6 +5,10 @@ import { FieldWorld } from './FieldWorld.js';
 import { PlayerControls } from '../game/Controls.js';
 import { VirtualJoystick } from '../game/VirtualJoystick.js';
 import { AudioEngine } from '../game/Audio.js';
+import { mountJourneyHud } from '../journey/hud.js';
+import { markCollected } from '../journey/index.js';
+import { t, locale } from '../i18n/index.js';
+import { ingredientLabel } from '../i18n/ingredients.js';
 
 const POINTER_COARSE = window.matchMedia?.('(pointer: coarse)')?.matches;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -90,6 +94,7 @@ export class FieldGame {
 
     this.renderRoster();
     this.bind();
+    mountJourneyHud('field');
     window.addEventListener('resize', () => this.world.resize());
     this.loop = this.loop.bind(this);
     this.frameId = requestAnimationFrame(this.loop);
@@ -172,7 +177,7 @@ export class FieldGame {
       </li>
     `).join('');
     this.el.progress.textContent = `0 / ${FIELD_CROPS.length}`;
-    if (this.el.basket) this.el.basket.textContent = '采摘篮 0';
+    if (this.el.basket) this.el.basket.textContent = `${t('harvestBasket')} 0`;
   }
 
   bind() {
@@ -224,8 +229,9 @@ export class FieldGame {
     }
     this.clenchCursor();
     this.harvestedCount += 1;
-    if (this.el.basket) this.el.basket.textContent = `采摘篮 ${this.harvestedCount}`;
+    if (this.el.basket) this.el.basket.textContent = `${t('harvestBasket')} ${this.harvestedCount}`;
     const crop = hit.entry.crop;
+    markCollected('field', crop.id, 1);
     this.discover(crop);
     this.showToast(`采得 ${crop.label}`, `${crop.epithet} · ${crop.description}`, 'harvest');
     if (this.audioStarted && this.audio.enabled) {
