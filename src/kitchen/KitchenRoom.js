@@ -153,11 +153,6 @@ export function createKitchenRoom() {
   ceiling.position.y = height;
   ceiling.receiveShadow = true;
   group.add(ceiling);
-  // 高梁木顶
-  for (let z = -5.2; z <= 5.2; z += 2.1) {
-    addBox(width + 0.3, 0.2, 0.22, 0, height - 0.1, z, beam);
-  }
-  addBox(0.3, 0.26, depth, 0, height - 0.24, 0, beam);
 
   // 北墙与青花瓷砖挡板
   addBox(width, height, 0.22, 0, height / 2, -depth / 2 - 0.08, plaster);
@@ -241,25 +236,11 @@ export function createKitchenRoom() {
   // 厨房门与窗之间的木挂钩条
   addBox(0.1, 0.16, 2.3, -width / 2 + 0.12, 2.2, 3.2, woodDark);
 
-  // 两盏吊灯，灯罩和吊线由 KitchenWorld 补光。
-  const lampShades = [];
-  for (const x of [-1.15, 1.15]) {
-    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.5, 5), new THREE.MeshStandardMaterial({ color: '#2e2820', roughness: 0.9 }));
-    cord.position.set(x, 3.85, 0);
-    group.add(cord);
-    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.36, 12, 1, true), new THREE.MeshStandardMaterial({ color: '#d7b573', roughness: 0.6, metalness: 0.18, side: THREE.DoubleSide }));
-    shade.position.set(x, 3.05, 0);
-    shade.rotation.x = Math.PI;
-    group.add(shade);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffe6b0' }));
-    bulb.position.set(x, 2.92, 0);
-    group.add(bulb);
-    lampShades.push(new THREE.Vector3(x, 2.9, 0));
-  }
+  // 灶台区改用台面操作灯，不再挂容易挡住视线的吊灯。
 
   return {
     group,
-    lampPositions: lampShades,
+    lampPositions: [],
     windowPosition: new THREE.Vector3(-6.9, 2.0, win.z),
   };
 }

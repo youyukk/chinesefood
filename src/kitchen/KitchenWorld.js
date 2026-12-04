@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { KITCHEN, kitchenGroundHeight } from './KitchenConfig.js';
 import { createKitchenRoom } from './KitchenRoom.js';
-import { createKitchenEquipment } from './KitchenEquipment.js';
+import { createKitchenStations } from './KitchenStations.js';
 
 /**
- * 灶房是一个封闭的室内场景：高梁顶、砖地、木窗、暖灯与一整墙的灶具。
- * 光照走室内 PMREM 环境 + 窗光 + 吊灯 + 灶台暖光；不生成室外天空。
+ * 灶房是一个简化的一字厨房：只保留靠墙灶台、水槽、炉灶与磨粉机。
+ * 光照走室内 PMREM 环境 + 窗光 + 吊灯 + 台面暖光；不生成室外天空。
  */
 export class KitchenWorld {
   constructor(canvas, { mobile = false } = {}) {
@@ -38,8 +38,8 @@ export class KitchenWorld {
     this.setupEnvironment();
     this.room = createKitchenRoom();
     this.scene.add(this.room.group);
-    this.equipment = createKitchenEquipment();
-    this.scene.add(this.equipment.group);
+    this.stations = createKitchenStations();
+    this.scene.add(this.stations.group);
     this.setupLights();
     this.addDust();
 
@@ -68,7 +68,6 @@ export class KitchenWorld {
     this.scene.add(this.hemi);
     this.scene.add(new THREE.AmbientLight('#a68a68', 0.28));
 
-    // 西窗的斜阳，穿过窗洞落在灶房地面。
     this.windowLight = new THREE.DirectionalLight('#ffe0b1', 3.0);
     this.windowLight.position.set(-12, 5.6, -0.5);
     this.windowLight.target.position.set(0.4, 0.8, 0.2);
@@ -85,28 +84,21 @@ export class KitchenWorld {
     this.scene.add(this.windowLight);
     this.scene.add(this.windowLight.target);
 
-    // 岛台上方的两盏暖灯。
     this.pendantLights = [];
     for (const pos of this.room.lampPositions || []) {
       const light = new THREE.PointLight('#ffd19a', 8.5, 8, 2);
       light.position.copy(pos);
-      light.castShadow = false;
       this.scene.add(light);
       this.pendantLights.push(light);
     }
-    // 抽油烟机下的操作灯
-    this.hoodLight = new THREE.PointLight('#ffd7a2', 4.8, 5, 2);
-    this.hoodLight.position.set(0, 1.95, -5.15);
-    this.scene.add(this.hoodLight);
-    // 水槽上方的窗台补光
-    this.sinkLight = new THREE.PointLight('#d8e7dd', 2.6, 5, 2);
-    this.sinkLight.position.set(-6.2, 2.6, -0.2);
-    this.scene.add(this.sinkLight);
-
-    // 灶火打开后才亮的暖红点光
-    this.fireLight = new THREE.PointLight('#ff7b3e', 0, 4, 2);
-    this.fireLight.position.set(-0.44, 1.3, -5.4);
-    this.scene.add(this.fireLight);
+    // 台面补光，让水槽、灶台与磨粉机三个操作点都看得清。
+    this.counterLights = [];
+    for (const x of [-3.6, 0, 3.6]) {
+      const light = new THREE.PointLight('#ffd7a2', 3.2, 4.2, 2);
+      light.position.set(x, 2.35, -4.5);
+      this.scene.add(light);
+      this.counterLights.push(light);
+    }
   }
 
   addDust() {
@@ -114,7 +106,7 @@ export class KitchenWorld {
     const positions = new Float32Array(count * 3);
     this.dustSeeds = new Float32Array(count);
     for (let i = 0; i < count; i += 1) {
-      positions[i * 3] = -6 + Math.random() * 9;
+      positions[i * 3] = -6 + Math.random() * 12;
       positions[i * 3 + 1] = 0.8 + Math.random() * 3.2;
       positions[i * 3 + 2] = -4 + Math.random() * 8;
       this.dustSeeds[i] = Math.random() * Math.PI * 2;
@@ -122,21 +114,10 @@ export class KitchenWorld {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     this.dust = new THREE.Points(geo, new THREE.PointsMaterial({
-      color: '#ffe5b2', size: 0.026, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending,
+      color: '#ffe5b2', size: 0.026, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending,
     }));
-    this.dust.name = 'kitchen-dust';
     this.dust.frustumCulled = false;
     this.scene.add(this.dust);
-  }
-
-  setStove(on) {
-    this.equipment.setStove(on);
-    this.fireLight.intensity = on ? 5.5 : 0;
-    this.hoodLight.intensity = on ? 7.2 : 4.8;
-  }
-
-  isStoveOn() {
-    return this.equipment.isStoveOn();
   }
 
   resize() {
@@ -145,13 +126,13 @@ export class KitchenWorld {
     const aspect = width / height;
     this.renderer.setSize(width, height, false);
     this.camera.aspect = aspect;
-    this.camera.fov = aspect < 0.8 ? 74 : aspect < 1.15 ? 68 : 59;
+    this.camera.fov = aspect < 0.8 ? 90 : aspect < 1.15 ? 72 : 59;
     this.camera.updateProjectionMatrix();
   }
 
-  update(dt, time, camera) {
+  update(dt, time) {
     this.clock += dt;
-    this.equipment.update(dt, time);
+    this.stations.update(dt, time);
     if (this.dust) {
       const pos = this.dust.geometry.attributes.position;
       for (let i = 0; i < pos.count; i += 1) {
@@ -162,12 +143,11 @@ export class KitchenWorld {
       }
       pos.needsUpdate = true;
     }
-    if (this.fireLight.intensity > 0) {
-      this.fireLight.intensity = 5.5 + Math.sin(time * 13) * 0.8 + Math.sin(time * 21) * 0.35;
-    }
-    this.hoodLight.intensity = (this.isStoveOn() ? 7.2 : 4.8) + Math.sin(time * 2.1) * 0.08;
     for (let i = 0; i < this.pendantLights.length; i += 1) {
       this.pendantLights[i].intensity = 8.2 + Math.sin(time * 1.7 + i) * 0.18;
+    }
+    for (let i = 0; i < this.counterLights.length; i += 1) {
+      this.counterLights[i].intensity = 3.0 + Math.sin(time * 2.2 + i) * 0.12;
     }
   }
 

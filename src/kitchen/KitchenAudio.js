@@ -1,5 +1,5 @@
 /**
- * 室内厨房环境声：低低的房间底噪、冰箱压缩机、偶尔一滴水，
+ * 室内厨房环境声：低低的房间底噪、偶尔一滴水，
  * 以及只在起灶时出现的油锅滋啦声。没有脚步声。
  */
 export class KitchenAudio {
@@ -62,23 +62,6 @@ export class KitchenAudio {
     roomGain.gain.value = 0.025;
     room.connect(roomFilter).connect(roomGain).connect(this.ambient);
     room.start();
-
-    // 冰箱压缩机：两个很轻的低频正弦
-    for (const [freq, gainValue] of [[58, 0.007], [116, 0.0035]]) {
-      const osc = this.ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      const gain = this.ctx.createGain();
-      gain.gain.value = gainValue;
-      const lfo = this.ctx.createOscillator();
-      lfo.frequency.value = 0.05;
-      const lfoGain = this.ctx.createGain();
-      lfoGain.gain.value = gainValue * 0.35;
-      lfo.connect(lfoGain).connect(gain.gain);
-      osc.connect(gain).connect(this.ambient);
-      osc.start();
-      lfo.start();
-    }
 
     // 灶火/油锅的底噪，起灶时淡入。
     const sizzle = this.ctx.createBufferSource();

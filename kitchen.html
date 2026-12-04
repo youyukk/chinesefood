@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#1c1510" />
-    <meta name="description" content="寻味山河 · 灶房篇：一间高梁木顶、砖地木窗的中式厨房，灶台、炒锅、蒸笼、砂锅、冰箱、烤箱等二十二件必备用具一应俱全。" />
+    <meta name="description" content="寻味山河 · 灶房篇：一字灶台、水槽、炉灶、磨粉机与一面墙的常用调料。小麦磨粉、番茄小葱洗切，四样下锅，按整道菜真实耗时出菜。" />
     <title>寻味山河 · 人间灶房</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231c1510'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23d9b46c' stroke-width='2'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='serif' font-size='30' fill='%23e7c985'%3E火%3C/text%3E%3C/svg%3E" />
   </head>
@@ -29,7 +29,7 @@
             <span class="kitchen-brand__seal">灶</span>
             <div>
               <strong>人间灶房</strong>
-              <small>THE HEARTH · 晨光</small>
+              <small>THE HEARTH · 一碗面</small>
             </div>
           </div>
           <div class="kitchen-tools">
@@ -48,25 +48,25 @@
           </div>
         </header>
 
-        <aside class="kitchen-watch" aria-label="灶房设备">
-          <div class="kitchen-watch__head">
-            <div><span>灶房设备</span><b id="kitchenProgress">0 / 22</b></div>
-            <small>走近家什，看看它们叫什么。</small>
+        <aside class="kitchen-cook" aria-label="今日菜谱">
+          <div class="kitchen-cook__head">
+            <div><span>今日一菜</span><b id="kitchenTimer">00:00</b></div>
+            <small>整道菜计时 · 从选料开始</small>
           </div>
-          <ul id="kitchenRoster" class="kitchen-roster"></ul>
+          <h2>番茄鸡蛋手擀面</h2>
+          <p id="kitchenStep" class="kitchen-cook__step">先选小麦，送去磨粉机。西红柿和小葱放进水槽洗切。</p>
+          <ul id="kitchenIngredients" class="kitchen-ingredients" aria-label="食材与处理状态"></ul>
+          <div id="kitchenActions" class="kitchen-actions">
+            <button type="button" data-station="sink"><span>洗</span>水槽 · 洗切</button>
+            <button type="button" data-station="mill"><span>磨</span>磨粉机</button>
+            <button id="kitchenCookButton" class="is-cook" type="button" disabled><span>火</span>全部下锅</button>
+          </div>
+          <p class="kitchen-cook__note">小麦磨粉 · 番茄小葱洗切 · 鸡蛋打散 · 四样下锅</p>
         </aside>
 
         <div class="kitchen-control-hint desktop-only">
-          <b>WASD</b>走看<i></i><b>反向拖拽</b>环顾<i></i><b>滚轮</b>缩放<i></i><b>E</b>起灶
+          <b>WASD</b>走看<i></i><b>点击台面</b>洗切 / 磨粉 / 下锅
         </div>
-
-        <div id="kitchenNearby" class="kitchen-nearby" aria-live="polite"></div>
-
-        <button id="kitchenStoveAction" class="kitchen-stove-action" type="button">
-          <span class="kitchen-stove-action__flame">火</span>
-          <span class="kitchen-stove-action__text"><small>灶台</small><b id="kitchenStoveLabel">起灶 · 开火</b></span>
-          <kbd>E</kbd>
-        </button>
 
         <div id="kitchenJoystick" class="virtual-joystick" aria-hidden="true" aria-label="移动摇杆">
           <div class="virtual-joystick__base">
@@ -79,44 +79,120 @@
         <div id="kitchenToast" class="kitchen-toast" aria-live="polite"></div>
       </div>
 
+      <div id="kitchenProcess" class="kitchen-process" aria-live="polite">
+        <div class="kitchen-process__card">
+          <span class="kitchen-process__seal">作</span>
+          <div class="kitchen-process__body">
+            <b id="kitchenProcessTitle">水洗 · 切配</b>
+            <p id="kitchenProcessText"></p>
+            <div class="kitchen-process__track"><span id="kitchenProcessBar"></span></div>
+          </div>
+          <small id="kitchenProcessTime">2.4s</small>
+        </div>
+      </div>
+
       <section id="kitchenIntro" class="kitchen-intro" aria-label="进入灶房">
         <div class="kitchen-intro__veil"></div>
         <div class="kitchen-intro__content">
-          <p class="kitchen-eyebrow"><span></span>灶房篇 · 一应俱全</p>
+          <p class="kitchen-eyebrow"><span></span>灶房篇 · 一碗待人</p>
           <h1 class="kitchen-intro__title"><span>人间</span><em>灶房</em><i>火</i></h1>
-          <p class="kitchen-intro__sub">人间烟火，最抚凡心。</p>
-          <p class="kitchen-intro__desc">灶台、炒锅、蒸笼、砂锅、冰箱、烤箱……二十二件家什都在手边。<br />高梁木顶，砖地木窗，只差一把火。</p>
+          <p class="kitchen-intro__sub">一碗面，四样鲜。</p>
+          <p class="kitchen-intro__desc">小麦磨粉，番茄小葱洗切，鸡蛋打散，四样下锅。<br />一字灶台，一面调料墙，只等这一碗出锅。</p>
           <div class="kitchen-intro__actions">
             <button id="kitchenIntroStart" class="brush-button" type="button">
               <span class="brush-button__ink"></span>
-              <span class="brush-button__text">走进灶房</span>
+              <span class="brush-button__text">开始备菜</span>
               <span class="brush-button__arrow" aria-hidden="true">→</span>
             </button>
-            <a class="text-button" href="./index.html">回鱼塘</a>
-            <a class="text-button kitchen-intro__quiet-link" href="./field.html">去田畴</a>
+            <a class="text-button" href="./field.html">去田畴</a>
+            <a class="text-button kitchen-intro__quiet-link" href="./index.html">回鱼塘</a>
           </div>
-          <p class="kitchen-intro__hint">灶上有火，锅里有水，窗边有光。</p>
+          <p class="kitchen-intro__hint">今天只做一碗番茄鸡蛋手擀面，从第一粒麦子开始计时。</p>
         </div>
-        <footer class="kitchen-intro__foot"><span class="pulse-dot"></span>灶房已开 · 22 件设备 · 一火一饭</footer>
-        <span class="kitchen-vertical-poem" aria-hidden="true">人间烟火</span>
+        <footer class="kitchen-intro__foot"><span class="pulse-dot"></span>灶房已开 · 水槽 / 炉灶 / 磨粉机 · 一面调料墙</footer>
+        <span class="kitchen-vertical-poem" aria-hidden="true">一碗烟火</span>
       </section>
 
-      <section id="kitchenComplete" class="kitchen-complete" aria-label="灶房设备齐备">
-        <div class="kitchen-complete__scrim"></div>
-        <article class="kitchen-complete__card">
-          <span class="seal">火</span>
-          <p class="kitchen-eyebrow">灶房篇 · 一应俱全</p>
-          <h2>一应俱全</h2>
-          <p class="kitchen-complete__lead">从灶台到冰箱，从炒锅到厨房秤。<br />二十二件家什都在手边，只等一把火、一桌人。</p>
-          <div id="kitchenCompleteList" class="kitchen-complete__list"></div>
-          <div class="kitchen-complete__actions">
-            <button id="kitchenContinue" class="brush-button" type="button">
+      <section id="kitchenDish" class="kitchen-dish" aria-label="菜肴完成">
+        <div class="kitchen-dish__scrim"></div>
+        <article class="kitchen-dish__card">
+          <p class="kitchen-eyebrow">出锅 · 一碗面</p>
+          <div class="kitchen-dish__art" aria-hidden="true">
+            <svg viewBox="0 0 640 380" role="img" aria-label="一碗番茄鸡蛋手擀面">
+              <defs>
+                <radialGradient id="dishBg" cx="50%" cy="42%" r="62%">
+                  <stop offset="0" stop-color="#715338" />
+                  <stop offset="1" stop-color="#2b1e14" />
+                </radialGradient>
+                <linearGradient id="bowl" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#f4ead4" />
+                  <stop offset="0.55" stop-color="#d9c8aa" />
+                  <stop offset="1" stop-color="#a58b6b" />
+                </linearGradient>
+                <linearGradient id="broth" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#d99052" />
+                  <stop offset="1" stop-color="#9b4b2f" />
+                </linearGradient>
+                <radialGradient id="tomato" cx="36%" cy="28%" r="70%">
+                  <stop offset="0" stop-color="#e4674f" />
+                  <stop offset="1" stop-color="#8f2d28" />
+                </radialGradient>
+                <filter id="soft"><feGaussianBlur stdDeviation="3" /></filter>
+              </defs>
+              <rect width="640" height="380" fill="url(#dishBg)" />
+              <ellipse cx="320" cy="330" rx="220" ry="24" fill="rgba(0,0,0,.36)" />
+              <g opacity=".55" fill="#e8d4b0">
+                <path d="M252 118c-22-42 26-50 8-94" stroke="#e8d4b0" stroke-width="9" fill="none" stroke-linecap="round" />
+                <path d="M320 102c-20-44 28-54 10-98" stroke="#e8d4b0" stroke-width="9" fill="none" stroke-linecap="round" />
+                <path d="M388 118c-22-42 26-50 8-94" stroke="#e8d4b0" stroke-width="9" fill="none" stroke-linecap="round" />
+              </g>
+              <path d="M128 190h384c-12 100-70 144-192 144S140 290 128 190Z" fill="url(#bowl)" stroke="#7e6348" stroke-width="4" />
+              <ellipse cx="320" cy="190" rx="192" ry="46" fill="#4a2b1d" />
+              <ellipse cx="320" cy="184" rx="176" ry="38" fill="url(#broth)" />
+              <!-- 手擀面 -->
+              <g fill="none" stroke="#f1d9a2" stroke-width="10" stroke-linecap="round" opacity=".95">
+                <path d="M190 178c24-32 68-36 92-8s62 24 92-4 70-24 84 6" />
+                <path d="M188 194c34 24 62 16 88 4s58-8 78 10 56 12 88-8" />
+                <path d="M204 208c24-16 50-12 68 4s56 18 80 2 54-12 72 6" />
+              </g>
+              <!-- 番茄块 -->
+              <g>
+                <path d="M226 168l30-18 26 14-10 30-34 2Z" fill="url(#tomato)" stroke="#712a24" stroke-width="2" />
+                <path d="M386 160l35-12 22 22-18 26-34-6Z" fill="url(#tomato)" stroke="#712a24" stroke-width="2" />
+                <path d="M300 206l26-14 24 12-6 24-30 4Z" fill="url(#tomato)" stroke="#712a24" stroke-width="2" />
+              </g>
+              <!-- 蛋丝 -->
+              <g fill="none" stroke="#f4cb61" stroke-width="12" stroke-linecap="round">
+                <path d="M262 188c20-18 36 14 60 2s34-16 50-2" />
+                <path d="M280 216c16-14 30 10 50 2s32-18 48-6" />
+              </g>
+              <!-- 葱花 -->
+              <g fill="#6d9b55">
+                <circle cx="250" cy="176" r="6" /><circle cx="272" cy="198" r="5" /><circle cx="342" cy="170" r="6" />
+                <circle cx="386" cy="198" r="5" /><circle cx="410" cy="176" r="6" /><circle cx="368" cy="218" r="5" />
+              </g>
+              <ellipse cx="220" cy="236" rx="20" ry="9" fill="#f4cb61" opacity=".8" transform="rotate(-18 220 236)" />
+              <ellipse cx="430" cy="226" rx="24" ry="10" fill="#f4cb61" opacity=".7" transform="rotate(16 430 226)" />
+              <path d="M128 190c44 36 340 36 384 0" fill="none" stroke="#f8eed9" stroke-width="5" opacity=".7" />
+              <g stroke="#f3e0b9" stroke-width="3" fill="none" opacity=".55">
+                <path d="M236 250c50 20 118 20 168 0" />
+                <path d="M260 266c38 12 82 12 120 0" />
+              </g>
+              <text x="320" y="356" text-anchor="middle" font-family="Songti SC, serif" font-size="18" fill="#d8c49e" letter-spacing="8">番茄鸡蛋手擀面</text>
+            </svg>
+          </div>
+          <h2>番茄鸡蛋手擀面</h2>
+          <p class="kitchen-dish__lead">麦香做底，番茄酸鲜，蛋花柔软，最后一把葱花把整碗面提亮。</p>
+          <div class="kitchen-dish__time"><span>整道菜用时</span><b id="kitchenDishTotal">00:00</b></div>
+          <div id="kitchenDishStages" class="kitchen-dish__stages"></div>
+          <div class="kitchen-dish__actions">
+            <button id="kitchenDishRestart" class="brush-button" type="button">
               <span class="brush-button__ink"></span>
-              <span class="brush-button__text">再走一圈</span>
+              <span class="brush-button__text">再做一碗</span>
               <span class="brush-button__arrow" aria-hidden="true">→</span>
             </button>
             <a class="text-button" href="./index.html">回鱼塘</a>
-            <a class="text-button kitchen-complete__quiet-link" href="./field.html">去田畴</a>
+            <a class="text-button" href="./field.html">去田畴</a>
           </div>
         </article>
       </section>
@@ -124,7 +200,7 @@
       <div id="kitchenLoading" class="kitchen-loading" role="status" aria-live="polite">
         <div class="kitchen-loading__mark">火</div>
         <p>正在生火暖灶</p>
-        <small>锅碗瓢盆，都候着这一顿饭</small>
+        <small>一面灶台，一碗面，都候着这一顿</small>
         <div class="kitchen-loading__track"><span></span></div>
       </div>
 
