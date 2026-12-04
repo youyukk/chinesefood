@@ -219,146 +219,100 @@ export class FarmAnimals {
 
   build() {
     const rng = this.rng;
-    const circle = (x, z, r) => ({ x, z, rx: r, rz: r, kind: 'circle' });
-    const ellipse = (x, z, rx, rz) => ({ x, z, rx, rz, kind: 'ellipse' });
-    const ringPos = (cx, cz, minR, maxR, i, count, aspect = 1) => {
-      const a = i * 2.399963 + 0.31;
-      const t = (i + 0.5) / count;
-      const r = minR + (maxR - minR) * Math.sqrt(t);
-      return [cx + Math.cos(a) * r, cz + Math.sin(a) * r * aspect];
+    const counts = { ...FARM_ANIMAL_COUNTS };
+    const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+    const bag = [];
+    while (bag.length < total) {
+      let added = false;
+      for (const meta of FARM_ANIMALS) {
+        if (counts[meta.id] > 0) {
+          bag.push(meta.id);
+          counts[meta.id] -= 1;
+          added = true;
+        }
+      }
+      if (!added) break;
+    }
+    const blocked = (x, z) => {
+      if (x * x + z * z > 29 * 29) return true;
+      for (const b of FARM.navBlockers) {
+        const dx = (x - b.x) / (b.rx + 1.1);
+        const dz = (z - b.z) / (b.rz + 1.1);
+        if (dx * dx + dz * dz < 1) return true;
+      }
+      const px = (x - FARM.pond.x) / (FARM.pond.rx + 1.3);
+      const pz = (z - FARM.pond.z) / (FARM.pond.rz + 1.3);
+      if (px * px + pz * pz < 1) return true;
+      return false;
     };
-
-    // 鸡：五个公鸡巡视，其余母鸡散布在鸡舍与入口两处。
-    for (let i = 0; i < FARM_ANIMAL_COUNTS.chicken; i += 1) {
-      const entrance = i < 10;
-      const home = entrance
-        ? ringPos(-1.0, 17.2, 1.2, 3.6, i, 10, 0.8)
-        : ringPos(-10.4, -16.0, 3.0, 8.4, i - 10, 40, 0.75);
-      const rooster = i < 5;
-      const variant = rooster ? 'rooster' : i % 2 ? 'hen-brown' : 'hen-white';
-      this.add('chicken', variant, home, entrance ? circle(-0.9, 17.5, 4.2) : circle(-10.2, -16.0, 8.8), {
+    // 全农场均匀网格 + 抖动，每个点只放一只；物种交错分配。
+    const cells = [];
+    for (let gx = -29; gx <= 29; gx += 2.7) {
+      for (let gz = -29; gz <= 29; gz += 2.7) {
+        const x = gx + rng.range(-0.85, 0.85);
+        const z = gz + rng.range(-0.85, 0.85);
+        if (!blocked(x, z)) cells.push([x, z]);
+      }
+    }
+    for (let i = cells.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rng.next() * (i + 1));
+      [cells[i], cells[j]] = [cells[j], cells[i]];
+    }
+    while (cells.length < total) {
+      const a = rng.range(0, PI2);
+      const r = Math.sqrt(rng.next()) * 28.5;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      if (!blocked(x, z)) cells.push([x, z]);
+    }
+    const variants = {
+      chicken: ['hen-brown', 'hen-white', 'rooster'],
+      duck: ['mallard', 'white', 'gray'],
+      goose: ['white', 'gray'],
+      pigeon: ['blue', 'white', 'brown'],
+      cow: ['holstein', 'brown'],
+      sheep: ['white', 'gray', 'lamb'],
+      pig: ['pink', 'spotted'],
+      frog: ['green', 'yellow'],
+      rabbit: ['tan', 'gray', 'white'],
+    };
+    const counters = {};
+    const roamArea = { x: 0, z: 0, rx: 29, rz: 29, kind: 'circle' };
+    for (let i = 0; i < total; i += 1) {
+      const type = bag[i];
+      counters[type] = counters[type] ?? 0;
+      const list = variants[type] || ['default'];
+      const variant = list[counters[type] % list.length];
+      counters[type] += 1;
+      const [x, z] = cells[i];
+      this.add(type, variant, [x, z], roamArea, {
         yaw: rng.range(-Math.PI, Math.PI),
-        speed: rooster ? 0.66 : rng.range(0.5, 0.72),
-        scale: rooster ? 1.02 : rng.range(0.9, 1.05),
-      });
-    }
-
-    // 鸭：三十只散在池塘水面。
-    for (let i = 0; i < FARM_ANIMAL_COUNTS.duck; i += 1) {
-      const a = i * 2.399963 + 0.5;
-      const t = Math.sqrt((i + 0.5) / FARM_ANIMAL_COUNTS.duck);
-      const home = [FARM.pond.x + Math.cos(a) * FARM.pond.rx * 0.72 * t, FARM.pond.z + Math.sin(a) * FARM.pond.rz * 0.72 * t];
-      this.add('duck', ['mallard', 'white', 'gray'][i % 3], home, ellipse(FARM.pond.x, FARM.pond.z, FARM.pond.rx * 0.82, FARM.pond.rz * 0.82), {
-        baseY: 0.075,
-        yaw: rng.range(-Math.PI, Math.PI),
-        speed: rng.range(0.28, 0.42),
-        scale: rng.range(0.9, 1.05),
-      });
-    }
-
-    // 鹅：二十只沿池塘外缘巡视。
-    for (let i = 0; i < FARM_ANIMAL_COUNTS.goose; i += 1) {
-      const a = i * 2.399963 + 1.2;
-      const t = 1.02 + (i % 3) * 0.12;
-      const home = [FARM.pond.x + Math.cos(a) * FARM.pond.rx * t, FARM.pond.z + Math.sin(a) * FARM.pond.rz * t];
-      this.add('goose', i % 2 ? 'white' : 'gray', home, ellipse(FARM.pond.x, FARM.pond.z, FARM.pond.rx + 3.6, FARM.pond.rz + 3.2), {
-        yaw: rng.range(-Math.PI, Math.PI),
-        speed: rng.range(0.3, 0.46),
-        scale: rng.range(0.94, 1.06),
-      });
-    }
-
-    // 鸽子：十只栖在谷仓顶，五十只在地面啄食。
-    for (let i = 0; i < 10; i += 1) {
-      const home = [-2.7 + i * 0.6, -24.15];
-      this.add('pigeon', ['blue', 'white', 'brown'][i % 3], home, circle(0.6, -24.15, 0), {
-        baseY: 8.46, perched: true, static: true, yaw: -Math.PI / 2, scale: 0.88 + (i % 3) * 0.025,
-      });
-    }
-    for (let i = 0; i < 50; i += 1) {
-      const home = ringPos(0, -17.0, 8.0, 13.0, i, 50, 0.68);
-      this.add('pigeon', ['blue', 'white', 'brown'][i % 3], home, ellipse(0, -17.0, 13.0, 8.0), {
-        yaw: rng.range(-Math.PI, Math.PI),
-        speed: rng.range(0.32, 0.62),
-        scale: rng.range(0.88, 1.03),
-      });
-    }
-
-    // 牛、羊、猪：在扩大后的围栏里成群。
-    const cowZone = FARM.pastures.cows;
-    for (let i = 0; i < FARM_ANIMAL_COUNTS.cow; i += 1) {
-      const a = i * 2.399963 + 0.7;
-      const r = Math.sqrt((i + 0.5) / FARM_ANIMAL_COUNTS.cow) * 0.78;
-      const home = [cowZone.x + Math.cos(a) * cowZone.rx * r, cowZone.z + Math.sin(a) * cowZone.rz * r];
-      this.add('cow', i % 4 === 1 ? 'brown' : 'holstein', home, ellipse(cowZone.x, cowZone.z, cowZone.rx * 0.88, cowZone.rz * 0.86), {
-        yaw: rng.range(-Math.PI, Math.PI), speed: rng.range(0.2, 0.3), scale: rng.range(0.9, 1.04),
-      });
-    }
-
-    const sheepZone = FARM.pastures.sheep;
-    for (let i = 0; i < FARM_ANIMAL_COUNTS.sheep; i += 1) {
-      const a = i * 2.399963 + 0.2;
-      const r = Math.sqrt((i + 0.5) / FARM_ANIMAL_COUNTS.sheep) * 0.8;
-      const home = [sheepZone.x + Math.cos(a) * sheepZone.rx * r, sheepZone.z + Math.sin(a) * sheepZone.rz * r];
-      this.add('sheep', i === 0 ? 'lamb' : i % 5 === 2 ? 'gray' : 'white', home, ellipse(sheepZone.x, sheepZone.z, sheepZone.rx * 0.86, sheepZone.rz * 0.84), {
-        yaw: rng.range(-Math.PI, Math.PI), speed: rng.range(0.25, 0.4), scale: rng.range(0.94, 1.06),
-      });
-    }
-
-    const pigZone = FARM.pastures.pigs;
-    for (let i = 0; i < FARM_ANIMAL_COUNTS.pig; i += 1) {
-      const a = i * 2.399963 - 0.5;
-      const r = Math.sqrt((i + 0.5) / FARM_ANIMAL_COUNTS.pig) * 0.8;
-      const home = [pigZone.x + Math.cos(a) * pigZone.rx * r, pigZone.z + Math.sin(a) * pigZone.rz * r];
-      this.add('pig', i % 3 === 1 ? 'spotted' : 'pink', home, ellipse(pigZone.x, pigZone.z, pigZone.rx * 0.86, pigZone.rz * 0.82), {
-        yaw: rng.range(-Math.PI, Math.PI), speed: rng.range(0.3, 0.46), scale: rng.range(0.9, 1.06),
-      });
-    }
-
-    // 青蛙：池塘浅水与外缘。
-    for (let i = 0; i < FARM_ANIMAL_COUNTS.frog; i += 1) {
-      const a = i * 2.399963 + 0.8;
-      const r = 1.02 + (i % 4) * 0.12;
-      const home = [FARM.pond.x + Math.cos(a) * FARM.pond.rx * r, FARM.pond.z + Math.sin(a) * FARM.pond.rz * r];
-      this.add('frog', i % 2 ? 'yellow' : 'green', home, circle(home[0], home[1], 2.1), {
-        yaw: rng.range(0, PI2), speed: rng.range(0.45, 0.7), scale: rng.range(0.85, 1.15),
-      });
-    }
-
-    // 兔：西南林缘，稍微向南让开扩大后的猪圈。
-    for (let i = 0; i < FARM_ANIMAL_COUNTS.rabbit; i += 1) {
-      const a = i * 2.399963 + 0.4;
-      const r = Math.sqrt((i + 0.5) / FARM_ANIMAL_COUNTS.rabbit) * 4.6;
-      const home = [-22.0 + Math.cos(a) * r, 24.2 + Math.sin(a) * r * 0.68];
-      this.add('rabbit', i % 3 === 1 ? 'gray' : i % 3 === 2 ? 'white' : 'tan', home, circle(-22.0, 24.2, 5.2), {
-        yaw: rng.range(-Math.PI, Math.PI), speed: rng.range(0.6, 1.1), scale: rng.range(0.92, 1.08),
+        speed: this.speedFor(type) * rng.range(0.82, 1.16),
+        scale: rng.range(0.92, 1.07),
       });
     }
   }
 
   pickTarget(animal) {
-    const area = animal.area;
-    for (let attempt = 0; attempt < 24; attempt += 1) {
+    for (let attempt = 0; attempt < 28; attempt += 1) {
       const a = this.rng.range(0, PI2);
-      const r = Math.sqrt(this.rng.next());
-      const x = area.x + Math.cos(a) * area.rx * r;
-      const z = area.z + Math.sin(a) * area.rz * r;
-      // 牛、羊、猪不跑到牧场外；鸡也不进入谷仓。
+      const r = Math.sqrt(this.rng.next()) * 28.5;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      if (x * x + z * z > 29 * 29) continue;
+      let blocked = false;
+      for (const b of FARM.navBlockers) {
+        const dx = (x - b.x) / (b.rx + 1.1);
+        const dz = (z - b.z) / (b.rz + 1.1);
+        if (dx * dx + dz * dz < 1) { blocked = true; break; }
+      }
+      if (blocked) continue;
+      const px = (x - FARM.pond.x) / (FARM.pond.rx + 1.3);
+      const pz = (z - FARM.pond.z) / (FARM.pond.rz + 1.3);
+      if (px * px + pz * pz < 1) continue;
       const dx = x - animal.root.position.x;
       const dz = z - animal.root.position.z;
-      if (dx * dx + dz * dz < 0.35) continue;
-      if (animal.type === 'cow' || animal.type === 'sheep' || animal.type === 'pig') {
-        const px = (x - area.x) / area.rx;
-        const pz = (z - area.z) / area.rz;
-        if (px * px + pz * pz > 0.95) continue;
-      }
-      if (animal.type === 'duck') {
-        const px = (x - FARM.pond.x) / (FARM.pond.rx * 0.74);
-        const pz = (z - FARM.pond.z) / (FARM.pond.rz * 0.74);
-        if (px * px + pz * pz > 1) continue;
-      }
-      if ((x - 0) ** 2 / 7.5 ** 2 + (z + 25) ** 2 / 4.7 ** 2 < 1) continue;
-      if ((x - -12.5) ** 2 / 3.2 ** 2 + (z + 18.5) ** 2 / 2.5 ** 2 < 1) continue;
+      if (dx * dx + dz * dz < 0.8) continue;
       return { x, z };
     }
     return null;

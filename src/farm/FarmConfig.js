@@ -12,11 +12,6 @@ export const FARM = {
   barn: { x: 0, z: -25, width: 14, depth: 8, height: 5.2 },
   coop: { x: -12.5, z: -18.5, width: 5.2, depth: 3.8, height: 2.45 },
   pond: { x: 17.5, z: 16.5, rx: 7.2, rz: 5.2 },
-  pastures: {
-    cows: { x: 16.5, z: -7.5, rx: 11.5, rz: 8.2, fence: true },
-    sheep: { x: -16.5, z: -7.5, rx: 10.8, rz: 8.0, fence: true },
-    pigs: { x: -19.5, z: 11.2, rx: 8.4, rz: 6.0, fence: true },
-  },
   // 导航阻挡：建筑、池塘、主要干草垛。
   navBlockers: [
     { x: 0, z: -25, rx: 7.8, rz: 4.8 },

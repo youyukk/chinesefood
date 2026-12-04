@@ -149,68 +149,6 @@ function createCoop() {
   return group;
 }
 
-function addFence(group, pasture, gateAngle) {
-  const { x, z, rx, rz } = pasture;
-  const segments = 18;
-  const postGeo = new THREE.CylinderGeometry(0.08, 0.1, 1.02, 6);
-  postGeo.translate(0, 0.51, 0);
-  const railGeo = new THREE.BoxGeometry(1, 0.1, 0.1);
-  railGeo.translate(0.5, 0, 0);
-  const postMat = material('#6c543d', { roughness: 0.98 });
-  const railMat = material('#826648', { roughness: 0.95 });
-  const posts = new THREE.InstancedMesh(postGeo, postMat, segments + 1);
-  const rails = new THREE.InstancedMesh(railGeo, railMat, (segments - 1) * 2);
-  const dummy = new THREE.Object3D();
-  const points = [];
-  for (let i = 0; i <= segments; i += 1) {
-    const a = (i / segments) * PI2;
-    points.push({ x: x + Math.cos(a) * rx, z: z + Math.sin(a) * rz, a });
-  }
-  let railIndex = 0;
-  for (let i = 0; i <= segments; i += 1) {
-    dummy.position.set(points[i].x, 0, points[i].z);
-    dummy.rotation.set(0, points[i].a, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    posts.setMatrixAt(i, dummy.matrix);
-    if (i < segments) {
-      // 留一个朝向农场中心的门。
-      let gateDelta = Math.abs(((points[i].a - gateAngle + Math.PI * 3) % PI2) - Math.PI);
-      if (gateDelta < 0.3) continue;
-      const next = points[i + 1];
-      const mx = (points[i].x + next.x) / 2;
-      const mz = (points[i].z + next.z) / 2;
-      const len = Math.hypot(next.x - points[i].x, next.z - points[i].z);
-      const angle = Math.atan2(next.z - points[i].z, next.x - points[i].x);
-      for (const h of [0.42, 0.78]) {
-        dummy.position.set(mx, h, mz);
-        dummy.rotation.set(0, -angle, 0);
-        dummy.scale.set(len, 1, 1);
-        dummy.updateMatrix();
-        rails.setMatrixAt(railIndex, dummy.matrix);
-        railIndex += 1;
-      }
-    }
-  }
-  rails.count = railIndex;
-  posts.instanceMatrix.needsUpdate = true;
-  rails.instanceMatrix.needsUpdate = true;
-  posts.castShadow = true;
-  rails.castShadow = true;
-  posts.receiveShadow = true;
-  rails.receiveShadow = true;
-  group.add(posts, rails);
-}
-
-function createFences() {
-  const group = new THREE.Group();
-  group.name = 'pasture-fences';
-  addFence(group, FARM.pastures.cows, Math.PI);
-  addFence(group, FARM.pastures.sheep, 0);
-  addFence(group, FARM.pastures.pigs, 0);
-  return group;
-}
-
 function createHayBales() {
   const group = new THREE.Group();
   group.name = 'hay-bales';
@@ -292,7 +230,6 @@ export function createFarmBuildings() {
   group.name = 'farm-buildings';
   group.add(createBarn());
   group.add(createCoop());
-  group.add(createFences());
   group.add(createHayBales());
   group.add(createProps());
   return group;

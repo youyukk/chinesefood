@@ -81,7 +81,7 @@ export class FarmGame {
     });
     this.controls.setStart(FARM.spawn.x, FARM.spawn.z, FARM.spawn.yaw, FARM.spawn.pitch);
     this.controls.setEnabled(false);
-    this.hand = new FarmHand(this.world.camera, { scale: 0.24 });
+    this.hand = new FarmHand(this.world.camera, { scale: 0.2 });
     this.hand.setVisible(false);
     this.setupPointerHand();
 
@@ -146,7 +146,7 @@ export class FarmGame {
   pickAnimal(nx, ny) {
     this.raycaster.setFromCamera({ x: nx, y: ny }, this.world.camera);
     const hit = this.world.animals.pick(this.raycaster);
-    if (!hit || hit.distance > 18) return null;
+    if (!hit) return null;
     return hit;
   }
 
