@@ -72,7 +72,7 @@ CC BY 4.0 要求在使用处保留作者与许可信息。若后续继续增加�
 
 ## 灶房篇
 
-灶房篇的高梁木顶、砖地、青花瓷砖、木窗、窗外院景、一字灶台、水龙头、洗菜池、炉灶、炒锅、炖锅、磨粉机、调料瓶与木质托架、碟子以及成品菜肴插画，全部由 Three.js 基础几何、CSS/SVG 与程序化 Canvas 纹理生成。室内环境反射使用 Three.js 自带的 `RoomEnvironment`，没有新增第三方模型、贴图或 HDR。调料架上有酱油、蚝油、花生油、盐、味精、生粉、料酒、辣椒、胡椒粉与香醋。灶台布局与流程见 `src/kitchen/KitchenConfig.js`、`src/kitchen/KitchenRoom.js`、`src/kitchen/KitchenStations.js` 和 `src/kitchen/KitchenGame.js`。
+灶房篇的高梁木顶、砖地、青花瓷砖、木窗、窗外院景、一字灶台、水龙头、洗菜池、炉灶、炒锅、磨粉机、3D 调料瓶罐、立体标签与木质托架、碟子以及成品菜肴插画，全部由 Three.js 基础几何、CSS/SVG 与程序化 Canvas 纹理生成。室内环境反射使用 Three.js 自带的 `RoomEnvironment`，没有新增第三方模型、贴图或 HDR。调料架上有酱油、蚝油、花生油、盐、味精、生粉、料酒、辣椒、胡椒粉与香醋。水龙头、水槽与灶台也全部为三维网格。灶台布局与流程见 `src/kitchen/KitchenConfig.js`、`src/kitchen/KitchenRoom.js`、`src/kitchen/KitchenStations.js` 和 `src/kitchen/KitchenGame.js`。
 
 ## 田畴白色手形指针与新增蔬果
 
