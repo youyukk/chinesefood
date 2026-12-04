@@ -194,7 +194,7 @@ export class FarmAnimals {
         animal.root.position.y + animal.height * 0.48 * animal.visualScale,
         animal.root.position.z,
       );
-      const radius = Math.max(0.28, animal.height * animal.visualScale * 0.56);
+      const radius = Math.max(animal.type === 'frog' ? 0.48 : 0.3, animal.height * animal.visualScale * 0.58);
       this._pickSphere.set(center, radius);
       const hit = ray.intersectSphere(this._pickSphere, this._pickPoint);
       if (!hit) continue;

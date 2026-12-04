@@ -32,6 +32,8 @@ export class FarmGame {
     this.capturedCount = 0;
     this.pointerStart = null;
     this.raycaster = new THREE.Raycaster();
+    this.pickProjection = new THREE.Vector3();
+    this.pickCenter = new THREE.Vector3();
     this.audio = new AudioEngine();
     this.audioStarted = false;
 
@@ -144,10 +146,40 @@ export class FarmGame {
   }
 
   pickAnimal(nx, ny) {
+    // 先按鼠标射线精确命中；手型光标的指尖与鼠标重合，但手掌有偏移。
     this.raycaster.setFromCamera({ x: nx, y: ny }, this.world.camera);
     const hit = this.world.animals.pick(this.raycaster);
-    if (!hit) return null;
-    return hit;
+    if (hit) return hit;
+    // 青蛙在 3.36m 视高里只占几像素，低矮又贴着草，射线很容易擦过。
+    // 射线未命中时，再用屏幕投影中心做一次近邻容错。
+    const rect = this.canvas.getBoundingClientRect();
+    const px = (nx * 0.5 + 0.5) * rect.width;
+    const py = (-ny * 0.5 + 0.5) * rect.height;
+    const threshold = this.mobile ? 42 : 30;
+    let nearest = null;
+    let nearestPx = Infinity;
+    for (const animal of this.world.animals.animals) {
+      if (animal.captured || !animal.root.visible) continue;
+      const center = this.pickCenter.set(
+        animal.root.position.x,
+        animal.root.position.y + animal.height * 0.45 * animal.visualScale,
+        animal.root.position.z,
+      );
+      const v = this.pickProjection.copy(center).project(this.world.camera);
+      if (v.z < -1 || v.z > 1) continue;
+      const sx = (v.x * 0.5 + 0.5) * rect.width;
+      const sy = (-v.y * 0.5 + 0.5) * rect.height;
+      if (sx < -threshold || sx > rect.width + threshold || sy < -threshold || sy > rect.height + threshold) continue;
+      const d = Math.hypot(sx - px, sy - py);
+      if (d < nearestPx) {
+        nearestPx = d;
+        nearest = animal;
+      }
+    }
+    if (nearest && nearestPx <= threshold) {
+      return { animal: nearest, distance: 0, point: nearest.root.position.clone() };
+    }
+    return null;
   }
 
   updateHover(nx, ny) {
