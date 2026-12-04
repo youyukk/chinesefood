@@ -138,29 +138,69 @@ export class KitchenStations {
   buildSink() {
     const s = KITCHEN.sink;
     const topY = KITCHEN.counter.height + 0.08;
-    // 水槽不锈钢沿口
-    box(this.group, 1.35, 0.045, 0.8, s.x, topY, s.z, M.steel);
-    box(this.group, 1.12, 0.012, 0.6, s.x, topY + 0.032, s.z, M.steelDark);
-    box(this.group, 1.04, 0.008, 0.52, s.x, topY + 0.038, s.z, M.water);
-    // 水龙头
-    const fz = s.z - 0.4;
-    cyl(this.group, 0.028, 0.04, 0.45, s.x, topY + 0.28, fz, M.brass, null, 8);
-    torus(this.group, 0.22, 0.024, s.x, topY + 0.5, fz + 0.16, M.brass, [Math.PI / 2, 0, 0], 16);
-    box(this.group, 0.28, 0.025, 0.025, s.x, topY + 0.72, fz + 0.25, M.brass);
-    for (const dx of [-0.16, 0.16]) {
-      cyl(this.group, 0.045, 0.045, 0.07, s.x + dx, topY + 0.36, fz + 0.07, M.steelDark, [Math.PI / 2, 0, 0], 8);
+    // 真正的凹槽：外沿、内壁、槽底和排水口
+    const rimMat = M.steel;
+    box(this.group, 1.38, 0.035, 0.86, s.x, topY + 0.02, s.z, rimMat);
+    box(this.group, 1.16, 0.02, 0.64, s.x, topY + 0.012, s.z, M.steelDark);
+    box(this.group, 1.02, 0.26, 0.52, s.x, topY - 0.13, s.z, M.steelDark);
+    box(this.group, 0.94, 0.018, 0.44, s.x, topY - 0.245, s.z, M.steel);
+    this.sinkWater = box(this.group, 0.86, 0.012, 0.36, s.x, topY - 0.055, s.z, new THREE.MeshPhysicalMaterial({ color: '#8bc7cc', roughness: 0.08, transparent: true, opacity: 0.5, depthWrite: false }));
+    cyl(this.group, 0.055, 0.055, 0.012, s.x, topY + 0.028, s.z, M.steelDark, null, 12);
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i / 4) * PI2;
+      box(this.group, 0.04, 0.008, 0.14, s.x + Math.cos(a) * 0.08, topY + 0.03, s.z + Math.sin(a) * 0.08, M.steel, [0, -a, 0]);
     }
-    // 砧板与刀
-    box(this.group, 0.8, 0.055, 0.5, s.x + 1.25, topY + 0.03, s.z + 0.02, M.woodLight);
+    // 3D 水龙头：弯管、底座、法兰和两个十字把手
+    const fz = s.z - 0.42;
+    const faucet = new THREE.Group();
+    faucet.name = 'kitchen-faucet';
+    faucet.position.set(s.x, topY, fz);
+    this.group.add(faucet);
+    cyl(faucet, 0.12, 0.15, 0.06, 0, 0.03, 0, M.brass, null, 18);
+    cyl(faucet, 0.075, 0.09, 0.09, 0, 0.1, 0, M.brass, null, 14);
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.1, 0),
+      new THREE.Vector3(0, 0.32, 0),
+      new THREE.Vector3(0, 0.55, 0.03),
+      new THREE.Vector3(0, 0.65, 0.19),
+      new THREE.Vector3(0, 0.6, 0.34),
+      new THREE.Vector3(0, 0.49, 0.37),
+    ]);
+    const pipe = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.038, 10, false), M.brass);
+    pipe.castShadow = true;
+    pipe.receiveShadow = true;
+    faucet.add(pipe);
+    // 管箍
+    for (const t of [0.18, 0.72]) {
+      const p = curve.getPoint(t);
+      torus(faucet, 0.052, 0.012, p.x, p.y, p.z, M.steelDark, [0, 0, 0], 12);
+    }
+    // 出水口与起泡器
+    cyl(faucet, 0.05, 0.058, 0.1, 0, 0.46, 0.37, M.brass, null, 12);
+    cyl(faucet, 0.032, 0.038, 0.035, 0, 0.4, 0.37, M.steelDark, null, 10);
+    // 十字把手
+    for (const side of [-1, 1]) {
+      const hx = side * 0.14;
+      cyl(faucet, 0.025, 0.03, 0.12, hx, 0.08, 0, M.brass, [Math.PI / 2, 0, 0], 8);
+      const cross = new THREE.Group();
+      cross.position.set(hx + side * 0.04, 0.08, 0);
+      faucet.add(cross);
+      cyl(cross, 0.02, 0.02, 0.22, 0, 0, 0, M.brass, [0, 0, Math.PI / 2], 6);
+      cyl(cross, 0.02, 0.02, 0.22, 0, 0, 0, M.brass, [0, 0, 0], 6);
+    }
+    this.faucetEnd = new THREE.Vector3(s.x, topY + 0.39, fz + 0.37);
+    // 砧板、刀和切配区
+    box(this.group, 0.9, 0.06, 0.54, s.x + 1.3, topY + 0.035, s.z + 0.02, M.woodLight);
+    box(this.group, 0.86, 0.015, 0.5, s.x + 1.3, topY + 0.072, s.z + 0.02, M.wood);
     this.knife = new THREE.Group();
-    this.knife.position.set(s.x + 1.25, topY + 0.43, s.z + 0.02);
+    this.knife.position.set(s.x + 1.3, topY + 0.45, s.z + 0.02);
     this.knife.rotation.z = -0.2;
-    this.knifeBaseY = topY + 0.43;
+    this.knifeBaseY = topY + 0.45;
     box(this.knife, 0.58, 0.24, 0.028, 0.14, 0, 0, M.steel);
     box(this.knife, 0.2, 0.07, 0.05, -0.25, 0.02, 0, M.woodDark);
     this.boardPieces = [];
     for (let i = 0; i < 6; i += 1) {
-      const piece = box(this.group, 0.08, 0.035, 0.06, s.x + 1.2 + (Math.random() - 0.5) * 0.45, topY + 0.08, s.z + (Math.random() - 0.5) * 0.32, new THREE.MeshStandardMaterial({ color: '#c34d3d', roughness: 0.85 }));
+      const piece = box(this.group, 0.08, 0.035, 0.06, s.x + 1.25 + (Math.random() - 0.5) * 0.45, topY + 0.09, s.z + (Math.random() - 0.5) * 0.32, new THREE.MeshStandardMaterial({ color: '#c34d3d', roughness: 0.85 }));
       piece.visible = false;
       this.boardPieces.push(piece);
     }
@@ -168,7 +208,7 @@ export class KitchenStations {
     this.group.add(this.knife);
     // 备菜小碗
     for (const dx of [-0.8, -0.55]) cyl(this.group, 0.12, 0.09, 0.08, s.x + dx, topY + 0.06, s.z + 0.32, M.ceramic, null, 12);
-    // 水花/水滴
+    // 水花
     const dropCount = 22;
     const dp = new Float32Array(dropCount * 3);
     for (let i = 0; i < dropCount; i += 1) {
@@ -183,8 +223,8 @@ export class KitchenStations {
     }));
     this.waterDrops.visible = false;
     this.group.add(this.waterDrops);
-    // 水流
-    this.waterStream = cyl(this.group, 0.035, 0.045, 0.58, s.x + 0.02, topY + 0.33, fz + 0.22, new THREE.MeshBasicMaterial({ color: '#d7f5ff', transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false }), [0.12, 0, 0], 8);
+    // 从 3D 龙头出水口落下的水流
+    this.waterStream = cyl(this.group, 0.035, 0.045, 0.44, this.faucetEnd.x, topY + 0.17, this.faucetEnd.z, new THREE.MeshBasicMaterial({ color: '#d7f5ff', transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false }), [0.03, 0, 0], 8);
     this.waterStream.visible = false;
     // 洗切时漂浮的食材块
     this.washPieces = [];
@@ -195,7 +235,7 @@ export class KitchenStations {
       this.washPieces.push(p);
     }
     this.sinkTopY = topY;
-    this.addStationHitbox('sink', s.x, s.z + 0.15, 1.6, 1.2, 1.3);
+    this.addStationHitbox('sink', s.x, s.z + 0.15, 1.7, 1.3, 1.35);
   }
 
   buildMill() {
@@ -249,64 +289,59 @@ export class KitchenStations {
 
   buildStove() {
     const topY = KITCHEN.counter.height + 0.08;
-    box(this.group, 2.2, 0.045, 0.74, 0, topY, KITCHEN.stove.z, M.black);
-    for (const bx of [-0.52, 0.55]) {
-      torus(this.group, 0.17, 0.025, bx, topY + 0.04, KITCHEN.stove.z, M.steelDark, [Math.PI / 2, 0, 0], 16);
-      for (let i = 0; i < 6; i += 1) {
-        const a = (i / 6) * PI2;
-        box(this.group, 0.04, 0.02, 0.18, bx + Math.cos(a) * 0.11, topY + 0.04, KITCHEN.stove.z + Math.sin(a) * 0.11, M.steelDark, [0, -a, 0]);
-      }
+    // 只留一个灶眼、一口炒锅
+    box(this.group, 1.45, 0.045, 0.78, 0, topY, KITCHEN.stove.z, M.black);
+    torus(this.group, 0.22, 0.03, 0, topY + 0.04, KITCHEN.stove.z, M.steelDark, [Math.PI / 2, 0, 0], 20);
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * PI2;
+      box(this.group, 0.045, 0.02, 0.22, Math.cos(a) * 0.15, topY + 0.04, KITCHEN.stove.z + Math.sin(a) * 0.15, M.steelDark, [0, -a, 0]);
     }
-    // 炒锅
+    const wokX = 0;
     const wok = new THREE.Mesh(wokGeometry(), M.steelDark);
-    wok.position.set(-0.52, topY + 0.07, KITCHEN.stove.z);
+    wok.position.set(wokX, topY + 0.07, KITCHEN.stove.z);
     wok.castShadow = true;
     this.group.add(wok);
-    torus(this.group, 0.4, 0.02, -0.52, topY + 0.4, KITCHEN.stove.z, M.steel, [Math.PI / 2, 0, 0], 24);
-    for (const side of [-1, 1]) cyl(this.group, 0.035, 0.04, 0.24, -0.52 + side * 0.42, topY + 0.36, KITCHEN.stove.z, M.woodDark, [0, 0, Math.PI / 2], 8);
+    torus(this.group, 0.4, 0.02, wokX, topY + 0.4, KITCHEN.stove.z, M.steel, [Math.PI / 2, 0, 0], 24);
+    for (const side of [-1, 1]) {
+      cyl(this.group, 0.035, 0.04, 0.24, wokX + side * 0.42, topY + 0.36, KITCHEN.stove.z, M.woodDark, [0, 0, Math.PI / 2], 8);
+    }
     const oil = new THREE.Mesh(new THREE.CircleGeometry(0.32, 20), new THREE.MeshPhysicalMaterial({ color: '#a9843a', roughness: 0.08, transparent: true, opacity: 0.55 }));
     oil.rotation.x = -Math.PI / 2;
-    oil.position.set(-0.52, topY + 0.24, KITCHEN.stove.z);
+    oil.position.set(wokX, topY + 0.24, KITCHEN.stove.z);
     this.group.add(oil);
-    // 炖锅
-    cyl(this.group, 0.28, 0.25, 0.32, 0.55, topY + 0.2, KITCHEN.stove.z, M.clay, null, 18);
-    cyl(this.group, 0.3, 0.3, 0.035, 0.55, topY + 0.37, KITCHEN.stove.z, M.clay, null, 18);
-    torus(this.group, 0.29, 0.02, 0.55, topY + 0.37, KITCHEN.stove.z, M.woodDark, [Math.PI / 2, 0, 0], 18);
-    cyl(this.group, 0.04, 0.045, 0.06, 0.55, topY + 0.42, KITCHEN.stove.z, M.brass, null, 8);
-    for (const side of [-1, 1]) box(this.group, 0.12, 0.04, 0.12, 0.55 + side * 0.3, topY + 0.28, KITCHEN.stove.z, M.clay);
-    // 锅中食材：下锅时出现
+    // 锅中食材：全部放在炒锅中心
     this.wokFood = new THREE.Group();
-    for (let i = 0; i < 14; i += 1) {
+    for (let i = 0; i < 16; i += 1) {
       const colors = ['#d9bb6d', '#b84435', '#e0b85c', '#5f8b45', '#f1e4c8'];
-      const bit = box(this.wokFood, 0.06 + Math.random() * 0.05, 0.03, 0.045, (Math.random() - 0.5) * 0.45, topY + 0.32 + Math.random() * 0.04, KITCHEN.stove.z + (Math.random() - 0.5) * 0.3, new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.82 }));
+      const bit = box(this.wokFood, 0.055 + Math.random() * 0.045, 0.028, 0.04, (Math.random() - 0.5) * 0.4, topY + 0.31 + Math.random() * 0.035, KITCHEN.stove.z + (Math.random() - 0.5) * 0.28, new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.82 }));
       bit.rotation.set(Math.random(), Math.random(), Math.random());
     }
     this.wokFood.visible = false;
     this.group.add(this.wokFood);
     // 灶火
     this.fire = new THREE.Group();
-    this.fire.position.set(-0.52, topY + 0.02, KITCHEN.stove.z);
+    this.fire.position.set(wokX, topY + 0.02, KITCHEN.stove.z);
     this.fire.visible = false;
     const fireMat = new THREE.MeshBasicMaterial({ color: '#ff9d45', transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
     const blueMat = new THREE.MeshBasicMaterial({ color: '#5aa9ff', transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
-    for (let i = 0; i < 7; i += 1) {
-      const a = (i / 7) * PI2;
-      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.26 + (i % 3) * 0.05, 6), i % 2 ? fireMat : blueMat);
-      flame.position.set(Math.cos(a) * 0.12, 0.1, Math.sin(a) * 0.12);
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * PI2;
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.27 + (i % 3) * 0.05, 6), i % 2 ? fireMat : blueMat);
+      flame.position.set(Math.cos(a) * 0.14, 0.1, Math.sin(a) * 0.14);
       flame.rotation.z = Math.sin(i) * 0.2;
       this.fire.add(flame);
       this.fireBase.push({ mesh: flame, phase: Math.random() * 6.28, baseScale: flame.scale.clone() });
     }
     this.group.add(this.fire);
     this.fireLight = new THREE.PointLight('#ff7b3e', 0, 4, 2);
-    this.fireLight.position.set(-0.52, topY + 0.4, KITCHEN.stove.z);
+    this.fireLight.position.set(wokX, topY + 0.4, KITCHEN.stove.z);
     this.group.add(this.fireLight);
     // 蒸汽
     const steamCount = 30;
     const sp = new Float32Array(steamCount * 3);
     this.steamSeeds = [];
     for (let i = 0; i < steamCount; i += 1) {
-      sp[i * 3] = -0.52 + (Math.random() - 0.5) * 0.55;
+      sp[i * 3] = wokX + (Math.random() - 0.5) * 0.55;
       sp[i * 3 + 1] = topY + 0.4 + Math.random() * 0.8;
       sp[i * 3 + 2] = KITCHEN.stove.z + (Math.random() - 0.5) * 0.5;
       this.steamSeeds.push(Math.random());
@@ -328,7 +363,7 @@ export class KitchenStations {
     this.steam.frustumCulled = false;
     this.group.add(this.steam);
     this.stoveTopY = topY;
-    this.addStationHitbox('stove', 0, KITCHEN.stove.z + 0.25, 2.6, 1.6, 1.2);
+    this.addStationHitbox('stove', 0, KITCHEN.stove.z + 0.25, 2.0, 1.6, 1.2);
   }
 
   addStationHitbox(station, x, z, w, d, h) {
@@ -344,49 +379,100 @@ export class KitchenStations {
 
   buildCondiments() {
     const wallZ = KITCHEN.room.depth / 2 - 0.12;
-    // 深色背板让瓶身和小标签从青花砖上跳出来
-    box(this.group, 5.3, 1.28, 0.05, 0, 1.92, -wallZ - 0.03, new THREE.MeshStandardMaterial({ color: '#314135', roughness: 0.9 }));
-    const rack = box(this.group, 5.1, 0.06, 0.42, 0, 2.48, -wallZ + 0.06, M.woodDark);
-    rack.castShadow = false;
+    // 三维背板、立柱与两层实木托架
+    box(this.group, 5.35, 1.34, 0.07, 0, 1.95, -wallZ - 0.03, new THREE.MeshStandardMaterial({ color: '#314135', roughness: 0.9 }));
+    for (const x of [-2.45, 0, 2.45]) {
+      box(this.group, 0.08, 1.3, 0.08, x, 1.95, -wallZ + 0.04, M.woodDark);
+    }
     const shelves = [
-      { y: 1.65, labels: ['酱油', '蚝油', '花生油', '料酒', '香醋', '辣椒'] },
-      { y: 2.12, labels: ['盐', '味精', '生粉', '胡椒粉'] },
+      {
+        y: 1.66,
+        items: [
+          { label: '酱油', type: 'bottle', color: '#2a1d14', cap: '#a3382c' },
+          { label: '蚝油', type: 'jar', color: '#5f3b23', cap: '#c39b56' },
+          { label: '花生油', type: 'bottle', color: '#b07832', cap: '#d9b36b' },
+          { label: '料酒', type: 'bottle', color: '#a47b39', cap: '#9e3d32' },
+          { label: '香醋', type: 'bottle', color: '#3b291e', cap: '#3d3b31' },
+          { label: '辣椒', type: 'jar', color: '#a6382e', cap: '#d0a35b' },
+        ],
+      },
+      {
+        y: 2.17,
+        items: [
+          { label: '盐', type: 'jar', color: '#ece4d1', cap: '#8c6a40' },
+          { label: '味精', type: 'jar', color: '#e8e1d0', cap: '#a6382e' },
+          { label: '生粉', type: 'jar', color: '#e5dcc6', cap: '#536f51' },
+          { label: '胡椒粉', type: 'shaker', color: '#66564a', cap: '#2e2d25' },
+        ],
+      },
     ];
     for (const shelf of shelves) {
-      box(this.group, 4.9, 0.06, 0.37, 0, shelf.y, -wallZ + 0.02, M.woodDark);
-      box(this.group, 4.9, 0.18, 0.05, 0, shelf.y + 0.11, -wallZ - 0.15, M.wood);
-      // 架子前沿的名字条：十种常用调料一眼能对上号
-      const strip = makeCanvasTexture(1024, 128, (ctx, w, h) => {
-        ctx.fillStyle = '#e8dcc0';
-        ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = 'rgba(77,66,44,.35)';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(2, 2, w - 4, h - 4);
-        ctx.fillStyle = '#2c3b2d';
-        ctx.font = 'bold 44px "Songti SC", serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        for (let j = 0; j < shelf.labels.length; j += 1) {
-          const lx = -(shelf.labels.length - 1) * 0.37 + j * 0.74;
-          ctx.fillText(shelf.labels[j], (lx / 5.1 + 0.5) * w, h / 2 + 2);
-        }
-      });
-      const stripMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.9, 0.17), new THREE.MeshBasicMaterial({ map: strip }));
-      stripMesh.position.set(0, shelf.y + 0.025, -wallZ + 0.22);
-      this.group.add(stripMesh);
-      for (let i = 0; i < shelf.labels.length; i += 1) {
-        const x = -(shelf.labels.length - 1) * 0.37 + i * 0.74;
-        const label = shelf.labels[i];
-        const color = { 酱油: '#3c2a1d', 蚝油: '#60402b', 花生油: '#b9843b', 料酒: '#9d7c40', 香醋: '#4c3825', 辣椒: '#a84336', 盐: '#e8e2d1', 味精: '#e9e4d7', 生粉: '#e7dfc9', 胡椒粉: '#66564a' }[label] || '#8f6e4a';
-        cyl(this.group, 0.078, 0.09, 0.26, x, shelf.y + 0.16, -wallZ + 0.04, new THREE.MeshStandardMaterial({ color, roughness: 0.35 }), null, 10);
-        // 小标签，让瓶子在近处可辨认
-        const labelTex = condimentTexture(label);
-        const plane = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.105), new THREE.MeshBasicMaterial({ map: labelTex }));
-        plane.position.set(x, shelf.y + 0.15, -wallZ + 0.16);
-        plane.rotation.y = 0;
-        this.group.add(plane);
+      box(this.group, 5.05, 0.07, 0.43, 0, shelf.y, -wallZ + 0.08, M.woodDark);
+      box(this.group, 5.05, 0.21, 0.06, 0, shelf.y + 0.13, -wallZ - 0.14, M.wood);
+      // 托架斜撑
+      for (const x of [-2.3, 2.3]) {
+        box(this.group, 0.06, 0.06, 0.35, x, shelf.y - 0.08, -wallZ + 0.1, M.wood, [0.6, 0, 0]);
+      }
+      for (let i = 0; i < shelf.items.length; i += 1) {
+        const x = -(shelf.items.length - 1) * 0.44 + i * 0.88;
+        this.createCondiment(shelf.items[i], x, shelf.y + 0.035, -wallZ + 0.08);
       }
     }
+  }
+
+  createCondiment(def, x, y, z) {
+    const g = new THREE.Group();
+    g.name = `condiment-${def.label}`;
+    g.userData.condiment = def.label;
+    g.position.set(x, y + 0.035, z);
+    this.group.add(g);
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: def.color, roughness: def.type === 'bottle' ? 0.28 : 0.48,
+      metalness: def.type === 'bottle' ? 0.12 : 0.04,
+      transparent: def.type === 'bottle', opacity: def.type === 'bottle' ? 0.9 : 1,
+    });
+    const capMat = new THREE.MeshStandardMaterial({ color: def.cap, roughness: 0.28, metalness: 0.45 });
+    let labelY = 0.14;
+    let labelH = 0.085;
+    if (def.type === 'jar') {
+      cyl(g, 0.115, 0.1, 0.2, 0, 0.1, 0, bodyMat, null, 18);
+      torus(g, 0.105, 0.012, 0, 0.2, 0, capMat, [Math.PI / 2, 0, 0], 16);
+      cyl(g, 0.12, 0.12, 0.035, 0, 0.22, 0, capMat, null, 18);
+      cyl(g, 0.035, 0.045, 0.045, 0, 0.255, 0, capMat, null, 10);
+      labelY = 0.12; labelH = 0.09;
+    } else if (def.type === 'shaker') {
+      cyl(g, 0.075, 0.085, 0.17, 0, 0.085, 0, bodyMat, null, 16);
+      cyl(g, 0.08, 0.08, 0.045, 0, 0.19, 0, capMat, null, 16);
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i / 6) * PI2;
+        cyl(g, 0.007, 0.007, 0.008, Math.cos(a) * 0.045, 0.216, Math.sin(a) * 0.045, M.black, null, 5);
+      }
+      labelY = 0.1; labelH = 0.075;
+    } else {
+      cyl(g, 0.06, 0.07, 0.23, 0, 0.115, 0, bodyMat, null, 16);
+      cyl(g, 0.05, 0.06, 0.1, 0, 0.28, 0, bodyMat, null, 16);
+      cyl(g, 0.035, 0.045, 0.1, 0, 0.37, 0, bodyMat, null, 12);
+      cyl(g, 0.045, 0.05, 0.055, 0, 0.445, 0, capMat, null, 12);
+      // 玻璃瓶内液面
+      cyl(g, 0.052, 0.058, 0.12, 0, 0.09, 0, new THREE.MeshPhysicalMaterial({ color: def.color, roughness: 0.1, transparent: true, opacity: 0.72 }), null, 12);
+      labelY = 0.15; labelH = 0.095;
+    }
+    // 3D 标签是一块有厚度的盒子，而不是贴在空中的平面
+    const tex = condimentTexture(def.label);
+    const paper = new THREE.MeshStandardMaterial({ color: '#e9ddc4', roughness: 0.82 });
+    const front = new THREE.MeshBasicMaterial({ map: tex });
+    const label = new THREE.Mesh(new THREE.BoxGeometry(0.19, labelH, 0.018), [paper, paper, paper, paper, front, paper]);
+    label.position.set(0, labelY, def.type === 'jar' ? 0.115 : 0.07);
+    label.rotation.y = Math.sin(x * 4.3) * 0.08;
+    label.castShadow = true;
+    g.add(label);
+    // 瓶颈/罐盖上的小铜牌，让侧面也能看出是调料
+    if (def.type === 'bottle') {
+      const neckTag = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.045, 0.01), new THREE.MeshStandardMaterial({ color: '#d8c39a', roughness: 0.7 }));
+      neckTag.position.set(0, 0.38, 0.06);
+      g.add(neckTag);
+    }
+    return g;
   }
 
   createPlate(x, y, z, radius = 0.2) {
@@ -579,13 +665,13 @@ export class KitchenStations {
         pos.array[i * 3 + 1] += dt * (0.22 + this.steamSeeds[i] * 0.18);
         if (pos.array[i * 3 + 1] > this.stoveTopY + 1.7) {
           pos.array[i * 3 + 1] = this.stoveTopY + 0.4;
-          pos.array[i * 3] = -0.52 + (Math.random() - 0.5) * 0.55;
+          pos.array[i * 3] = (Math.random() - 0.5) * 0.55;
           pos.array[i * 3 + 2] = KITCHEN.stove.z + (Math.random() - 0.5) * 0.5;
         }
       }
       pos.needsUpdate = true;
-      this.wokFood.rotation.y = Math.sin(time * 1.4) * 0.16;
-      this.wokFood.position.y = Math.abs(Math.sin(time * 6)) * 0.025;
+      this.wokFood.rotation.y = Math.sin(time * 1.4) * 0.1;
+      this.wokFood.position.y = Math.abs(Math.sin(time * 6)) * 0.02;
     } else {
       this.fireLight.intensity += (0 - this.fireLight.intensity) * Math.min(1, dt * 5);
     }
