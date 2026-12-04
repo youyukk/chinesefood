@@ -585,6 +585,8 @@ export class KitchenStations {
   startCook() {
     this.cooking = true;
     this.fire.visible = true;
+    this.wokFood.position.set(0, 0, 0);
+    this.wokFood.rotation.set(0, 0, 0);
     this.wokFood.visible = true;
     this.steam.material.opacity = 0.52;
     this.setPlatesForCooking();
@@ -670,8 +672,6 @@ export class KitchenStations {
         }
       }
       pos.needsUpdate = true;
-      this.wokFood.rotation.y = Math.sin(time * 1.4) * 0.1;
-      this.wokFood.position.y = Math.abs(Math.sin(time * 6)) * 0.02;
     } else {
       this.fireLight.intensity += (0 - this.fireLight.intensity) * Math.min(1, dt * 5);
     }
