@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { FARM, FARM_ANIMALS, farmGroundHeight, farmSurfaceHeight, farmIsWater } from './FarmConfig.js';
+import { FARM, FARM_ANIMALS, FARM_TOTAL_ANIMALS, farmGroundHeight, farmSurfaceHeight, farmIsWater } from './FarmConfig.js';
 import { FarmNav } from './FarmNav.js';
 import { FarmWorld } from './FarmWorld.js';
 import { PlayerControls } from '../game/Controls.js';
 import { VirtualJoystick } from '../game/VirtualJoystick.js';
 import { AudioEngine } from '../game/Audio.js';
+import { FarmHand } from './FarmHand.js';
 
 const POINTER_COARSE = window.matchMedia?.('(pointer: coarse)')?.matches;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -27,6 +28,10 @@ export class FarmGame {
     this.toastTimer = null;
     this.completionTimer = null;
     this.hintAccumulator = 0;
+    this.hovered = null;
+    this.capturedCount = 0;
+    this.pointerStart = null;
+    this.raycaster = new THREE.Raycaster();
     this.audio = new AudioEngine();
     this.audioStarted = false;
 
@@ -37,6 +42,7 @@ export class FarmGame {
       hud: document.querySelector('#farmHud'),
       roster: document.querySelector('#farmRoster'),
       progress: document.querySelector('#farmProgress'),
+      captured: document.querySelector('#farmCaptured'),
       near: document.querySelector('#farmNearby'),
       toast: document.querySelector('#farmToast'),
       complete: document.querySelector('#farmComplete'),
@@ -75,6 +81,9 @@ export class FarmGame {
     });
     this.controls.setStart(FARM.spawn.x, FARM.spawn.z, FARM.spawn.yaw, FARM.spawn.pitch);
     this.controls.setEnabled(false);
+    this.hand = new FarmHand(this.world.camera, { scale: 0.24 });
+    this.hand.setVisible(false);
+    this.setupPointerHand();
 
     this.joystick = new VirtualJoystick({
       element: this.el.joystick,
@@ -84,11 +93,104 @@ export class FarmGame {
     });
 
     this.renderRoster();
+    this.updateCapturedUi();
     this.bind();
     window.addEventListener('resize', () => this.world.resize());
     this.loop = this.loop.bind(this);
     this.frameId = requestAnimationFrame(this.loop);
     this.boot();
+  }
+
+  setupPointerHand() {
+    this.onPointerMove = (event) => {
+      if (event.pointerType === 'touch') return;
+      if (this.state !== 'playing' || event.target !== this.canvas) {
+        this.hand.setVisible(false);
+        this.clearHover();
+        return;
+      }
+      const rect = this.canvas.getBoundingClientRect();
+      const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      if (!this.mobile) {
+        document.body.classList.add('farm-hand-active');
+        this.hand.setVisible(true);
+        this.hand.setScreen(nx, ny);
+      }
+      this.updateHover(nx, ny);
+    };
+    this.onPointerLeave = () => {
+      this.hand.setVisible(false);
+      this.clearHover();
+    };
+    window.addEventListener('pointermove', this.onPointerMove, { passive: true });
+    document.addEventListener('pointerleave', this.onPointerLeave);
+    this.canvas.addEventListener('pointerdown', (event) => {
+      if (this.state !== 'playing') return;
+      this.pointerStart = { x: event.clientX, y: event.clientY };
+    });
+    this.canvas.addEventListener('pointerup', (event) => {
+      if (!this.pointerStart || this.state !== 'playing') return;
+      const start = this.pointerStart;
+      this.pointerStart = null;
+      if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 9) return;
+      const rect = this.canvas.getBoundingClientRect();
+      const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      const target = this.hovered || this.pickAnimal(nx, ny);
+      if (target) this.captureAnimal(target.animal);
+    });
+    this.canvas.addEventListener('pointercancel', () => { this.pointerStart = null; });
+  }
+
+  pickAnimal(nx, ny) {
+    this.raycaster.setFromCamera({ x: nx, y: ny }, this.world.camera);
+    const hit = this.world.animals.pick(this.raycaster);
+    if (!hit || hit.distance > 18) return null;
+    return hit;
+  }
+
+  updateHover(nx, ny) {
+    const hit = this.pickAnimal(nx, ny);
+    if (hit) {
+      this.hovered = hit;
+      this.world.animals.setHover(hit.animal);
+      if (this.el.near) {
+        this.el.near.innerHTML = `<span>目标</span>${hit.animal.meta.label} · ${hit.animal.meta.epithet}<em>点击抓取</em>`;
+        this.el.near.classList.add('is-visible');
+        this.el.near.classList.add('is-target');
+      }
+    } else {
+      this.clearHover();
+    }
+  }
+
+  clearHover() {
+    this.hovered = null;
+    this.world.animals.clearHover();
+    this.el.near?.classList.remove('is-target');
+    this.el.near?.classList.remove('is-visible');
+  }
+
+  captureAnimal(animal) {
+    if (!animal || animal.captured) return;
+    if (!this.world.animals.capture(animal)) return;
+    this.capturedCount += 1;
+    this.hovered = null;
+    this.world.animals.clearHover();
+    this.hand.grab();
+    this.updateCapturedUi();
+    this.handleDiscover(animal.meta);
+    this.showToast(`捕到 ${animal.meta.label}`, `${animal.meta.epithet} · 已从这片林间带走。`, 'capture');
+    if (this.audioStarted && this.audio.enabled) {
+      const now = this.audio.now();
+      this.audio.note(392, now, 0.18, 0.024, 'sine');
+      this.audio.note(587.33, now + 0.07, 0.28, 0.016, 'sine');
+    }
+  }
+
+  updateCapturedUi() {
+    if (this.el.captured) this.el.captured.textContent = `捕获 ${this.capturedCount} / ${FARM_TOTAL_ANIMALS}`;
   }
 
   renderRoster() {
@@ -209,7 +311,7 @@ export class FarmGame {
   showToast(title, body, kind = '') {
     if (!this.el.toast) return;
     window.clearTimeout(this.toastTimer);
-    this.el.toast.innerHTML = `<span class="farm-toast__seal">${kind === 'intro' ? '牧' : '见'}</span><div><b>${title}</b><p>${body}</p></div>`;
+    this.el.toast.innerHTML = `<span class="farm-toast__seal">${kind === 'intro' ? '牧' : kind === 'capture' ? '获' : '见'}</span><div><b>${title}</b><p>${body}</p></div>`;
     this.el.toast.className = `farm-toast is-visible ${kind ? `is-${kind}` : ''}`;
     this.toastTimer = window.setTimeout(() => {
       this.el.toast.classList.remove('is-visible');
@@ -237,6 +339,7 @@ export class FarmGame {
         best = animal;
       }
     }
+    if (this.hovered) return;
     if (best && bestD < 6.4) {
       const seen = this.seen.has(best.type);
       this.el.near.innerHTML = `<span>${seen ? '已记' : '附近'}</span>${best.meta.label} · ${best.meta.epithet}`;
@@ -255,6 +358,7 @@ export class FarmGame {
       this.controls.update(dt, this.time);
     }
     this.joystick.setEnabled(this.mobile && this.state === 'playing' && this.controls.enabled);
+    this.hand.update(dt, this.time);
     this.world.update(dt, this.time, this.world.camera, this.controls.position);
     this.updateNearby(dt);
     this.world.render();

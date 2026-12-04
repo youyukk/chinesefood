@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#0d201e" />
-    <meta name="description" content="寻味山河 · 农场篇：走进一片没有山的林间农场，遇见鸡、鸭、鹅、鸽子、牛、羊、猪、青蛙和兔子。" />
+    <meta name="description" content="寻味山河 · 农场篇：走进一片没有山的林间农场，遇见鸡、鸭、鹅、鸽子、牛、羊、猪、青蛙和兔子——九种、260 只，鼠标换成 3D 小手，对准点击即可抓取。" />
     <title>寻味山河 · 林间农场</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230d201e'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23d9b46c' stroke-width='2'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='serif' font-size='30' fill='%23e7c985'%3E牧%3C/text%3E%3C/svg%3E" />
   </head>
@@ -51,13 +51,13 @@
         <aside class="farm-watch" aria-label="农场见闻">
           <div class="farm-watch__head">
             <div><span>农场见闻</span><b id="farmProgress">0 / 9</b></div>
-            <small>走近它们，便会记下名字。</small>
+            <small>走近记名，对准点击抓取。<span id="farmCaptured">捕获 0 / 260</span></small>
           </div>
           <ul id="farmRoster" class="farm-roster"></ul>
         </aside>
 
         <div class="farm-control-hint desktop-only">
-          <b>WASD</b>漫步<i></i><b>反向拖拽</b>环顾<i></i><b>滚轮</b>缩放
+          <b>WASD</b>漫步<i></i><b>反向拖拽</b>环顾<i></i><b>滚轮</b>缩放<i></i><b>鼠标对准</b>高亮 · 点击抓取
         </div>
 
         <div id="farmNearby" class="farm-nearby" aria-live="polite"></div>
@@ -90,9 +90,9 @@
             <a class="text-button" href="./kitchen.html">去灶房</a>
             <a class="text-button" href="./index.html">回鱼塘</a>
           </div>
-          <p class="farm-intro__hint">没有山。只有一圈密林、一条土路，和九种畜禽。</p>
+          <p class="farm-intro__hint">没有山。只有一圈密林、一条土路，和两百六十只畜禽。走近、对准、点击，就能带走一只。</p>
         </div>
-        <footer class="farm-intro__foot"><span class="pulse-dot"></span>林间农场已开 · 9 种畜禽 · 慢走细看</footer>
+        <footer class="farm-intro__foot"><span class="pulse-dot"></span>林间农场已开 · 9 种畜禽 · 260 只动物 · 慢走细看</footer>
         <span class="farm-vertical-poem" aria-hidden="true">鸡犬相闻</span>
       </section>
 

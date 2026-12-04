@@ -1032,3 +1032,38 @@
     max-height: 94dvh;
   }
 }
+
+
+/* 3D 鼠标手：只在农场画布上隐藏系统指针 */
+body.farm-hand-active #game-canvas {
+  cursor: none;
+}
+
+.farm-watch__head small #farmCaptured {
+  float: right;
+  margin-left: 8px;
+  color: var(--gold-light);
+  font-family: var(--serif);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.farm-nearby em {
+  color: var(--gold-light);
+  font-family: var(--sans);
+  font-size: 9px;
+  font-style: normal;
+  letter-spacing: 0.08em;
+}
+
+.farm-nearby.is-target {
+  color: #ffe6ad;
+  border-color: rgba(255, 211, 126, 0.68);
+  box-shadow: 0 0 22px rgba(255, 196, 91, 0.18);
+}
+
+@media (max-width: 820px) {
+  .farm-watch__head small #farmCaptured {
+    display: none;
+  }
+}
