@@ -7,6 +7,7 @@ import { UI } from '../ui/UI.js';
 import { RECIPES, getRecipeById, catchRequirements } from '../data/recipes.js';
 import { pendingRecipe, rerollPendingRecipe, buildPath, beginJourney, activeRecipe, loadJourney, markSceneComplete, advanceScene, nextScene, currentScene, beginScene, pauseScene, sceneUrl } from '../journey/index.js';
 import { composedDishName } from '../i18n/ingredients.js';
+import { dishImage } from '../data/dishArt.js';
 import { t, sceneLabel, localizeCuisine } from '../i18n/index.js';
 import { LAYOUT, isInPond } from '../world/layout.js';
 import { VirtualJoystick } from './VirtualJoystick.js';
@@ -157,7 +158,7 @@ export class Game {
       const recipe = forced || pendingRecipe();
       const path = buildPath(recipe).map((scene) => sceneLabel(scene)).join(' → ');
       const reroll = forced ? '' : `<button type="button">${t('reroll')}</button>`;
-      box.innerHTML = `<span class="landing-recommend__kicker">${t('randomRecipe')}</span>
+      box.innerHTML = `${dishImage(recipe, 'landing-recommend__image')}<span class="landing-recommend__kicker">${t('randomRecipe')}</span>
         <strong>${composedDishName(recipe)}</strong>
         <small>${localizeCuisine(recipe.cuisine)} · ${recipe.scenes.map((s) => sceneLabel(s)).join(' · ')}</small>
         <em>${path}</em>

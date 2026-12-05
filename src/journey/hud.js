@@ -1,6 +1,7 @@
 import { getRecipeById } from '../data/recipes.js';
 import { initI18n, t, locale, sceneLabel, onLocaleChange } from '../i18n/index.js';
 import { ingredientLabel, composedDishName } from '../i18n/ingredients.js';
+import { dishImageSrc, dishImageAlt } from '../data/dishArt.js';
 import {
   loadJourney, activeRecipe, currentScene, nextScene, sceneRequirements, sceneCollected,
   isSceneComplete, beginScene, pauseScene, sceneElapsed, totalElapsed, formatDuration,
@@ -18,6 +19,7 @@ function injectStyle() {
     .journey-hud details { background:rgba(20,35,30,.82); border:1px solid rgba(220,190,133,.32); border-radius:4px; backdrop-filter:blur(12px); overflow:hidden; }
     .journey-hud summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px; padding:9px 12px; }
     .journey-hud summary::-webkit-details-marker { display:none; }
+    .journey-hud__thumb { width:32px; height:24px; object-fit:cover; border-radius:2px; flex:none; box-shadow:0 2px 6px rgba(0,0,0,.25); }
     .journey-hud__kicker { font-size:8px; letter-spacing:.16em; color:#cdb27a; text-transform:uppercase; white-space:nowrap; }
     .journey-hud__dish { flex:1; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .journey-hud__timer { font-family:"SFMono-Regular",Menlo,monospace; font-size:11px; color:#f1d391; }
@@ -79,6 +81,7 @@ export async function mountJourneyHud(scene) {
   el.setAttribute('aria-live', 'polite');
   el.innerHTML = `<details open>
     <summary>
+      <img class="journey-hud__thumb" alt="" />
       <span class="journey-hud__kicker"></span>
       <span class="journey-hud__dish"></span>
       <span class="journey-hud__timer"></span>
@@ -108,6 +111,7 @@ export async function mountJourneyHud(scene) {
     const kicker = el.querySelector('.journey-hud__kicker');
     const dish = el.querySelector('.journey-hud__dish');
     const timer = el.querySelector('.journey-hud__timer');
+    const thumb = el.querySelector('.journey-hud__thumb');
     const sceneLine = el.querySelector('.journey-hud__scene');
     const list = el.querySelector('.journey-hud__list');
     const bar = el.querySelector('.journey-hud__progress span');
@@ -118,6 +122,7 @@ export async function mountJourneyHud(scene) {
     dish.textContent = composedDishName(recipe);
     // 本地化菜名由 recipe 卡负责；这里保持信息稳定，语言切换会重载。
     timer.textContent = formatDuration(totalElapsed(current));
+    if (thumb) { thumb.src = dishImageSrc(curRecipe); thumb.alt = dishImageAlt(curRecipe); }
     sceneLine.innerHTML = `<span>${scene === 'kitchen' ? t('recipeReady') : (complete ? t('sceneDone') : t('needThisScene'))}</span><b>${sceneLabel(scene)} · ${formatDuration(sceneElapsed(scene, current))}</b>`;
     if (!onCurrent) {
       list.innerHTML = '';

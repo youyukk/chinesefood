@@ -65,7 +65,6 @@ export const STATIC_TEXT = {
   '林间农场': { en: 'Forest Farm', ja: '林間農場', ko: '숲속 농장', ar: 'مزرعة الغابة' },
   '沃野田畴': { en: 'Open Fields', ja: '沃野の田畑', ko: '비옥한 들판', ar: 'حقول مفتوحة' },
   '人间灶房': { en: 'Village Kitchen', ja: '人の間の台所', ko: '인간의 부엌', ar: 'مطبخ القرية' },
-  '寻味山河': { en: 'Taste of the Land', ja: '山河の味', ko: '산하의 맛', ar: 'نكهة الأرض' },
   '今日': { en: 'Today', ja: '今日', ko: '오늘', ar: 'اليوم' },
   '入席': { en: 'Take a seat', ja: '着席', ko: '자리 앉기', ar: 'اجلس' },
   '备料': { en: 'Prep', ja: '支度', ko: '준비', ar: 'التحضير' },

@@ -1041,3 +1041,22 @@
   .kitchen-intro__foot { bottom: max(12px, env(safe-area-inset-bottom)); }
   .kitchen-dish__card { max-height: 94dvh; }
 }
+
+
+.journey-dish-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: #1b120d;
+}
+.journey-dish-art small {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  text-align: center;
+  color: #f4e5c4;
+  text-shadow: 0 2px 8px rgba(0,0,0,.5);
+}
+.journey-dish-art { position: relative; }

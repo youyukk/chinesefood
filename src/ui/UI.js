@@ -2,6 +2,7 @@ import { SPECIES, SPECIES_LIST } from '../data/species.js';
 import { catchRequirements } from '../data/recipes.js';
 import { composedDishName, localizedSteps, ingredientLabel, unitLabel, seasoningLabel } from '../i18n/ingredients.js';
 import { t, locale, sceneLabel, localizeCuisine, localizeMethod } from '../i18n/index.js';
+import { dishImage, dishImageSrc, dishImageAlt } from '../data/dishArt.js';
 import { formatTime } from '../utils.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -211,13 +212,9 @@ export class UI {
             <div class="brief-meta__item"><span>${t('timeLimit')}</span><strong>${formatTime(recipe.timeLimit)}</strong></div>
           </div>
         </div>
-        <div class="dish-plate" aria-hidden="true">
-          <span class="dish-plate__char">${mainSpecies?.char || '膳'}</span>
+        <div class="dish-plate has-photo">
+          ${dishImage(recipe, 'dish-plate__image')}
           <p class="dish-plate__caption">${localizeCuisine(recipe.cuisine)} · ${localizeMethod(recipe.cookingMethod)}</p>
-          <span class="plate-leaf plate-leaf--one"></span>
-          <span class="plate-leaf plate-leaf--two"></span>
-          <span class="plate-leaf plate-leaf--three"></span>
-          <span class="plate-dot"></span>
         </div>
       </div>
       <div class="brief-body">
@@ -505,7 +502,18 @@ export class UI {
       chips.push(`<span class="result-catch-chip is-extra"><span>${species.char}</span>额外 · ${species.name} × ${count}</span>`);
     }
     this.el.resultCatches.innerHTML = chips.join('');
-    this.el.resultSteps.innerHTML = recipe.steps.map((step) => `<li>${step}</li>`).join('');
+    this.el.resultSteps.innerHTML = localizedSteps(recipe).map((step) => `<li>${step}</li>`).join('');
+    const nextHead = this.el.resultDishName?.closest('.result-next__head');
+    if (nextHead) {
+      let img = nextHead.querySelector('.result-dish-image');
+      if (!img) {
+        img = document.createElement('img');
+        img.className = 'result-dish-image';
+        nextHead.prepend(img);
+      }
+      img.src = dishImageSrc(recipe);
+      img.alt = dishImageAlt(recipe);
+    }
     this.el.resultScreen.classList.remove('is-inactive');
     this.el.resultScreen.setAttribute('aria-hidden', 'false');
     this.hideHud();

@@ -9,6 +9,7 @@ import { mountJourneyHud } from '../journey/hud.js';
 import { completeJourney, loadJourney, currentScene, sceneElapsed, formatDuration } from '../journey/index.js';
 import { getRecipeById } from '../data/recipes.js';
 import { composedDishName, ingredientLabel } from '../i18n/ingredients.js';
+import { dishImageSrc, dishImageAlt } from '../data/dishArt.js';
 import { t, locale } from '../i18n/index.js';
 
 const POINTER_COARSE = window.matchMedia?.('(pointer: coarse)')?.matches;
@@ -196,7 +197,7 @@ export class KitchenGame {
       if (restart) restart.style.display = 'none';
       const generic = document.createElement('div');
       generic.className = 'journey-dish-art';
-      generic.innerHTML = `<span>${(recipe.name || '膳').slice(0, 1)}</span><small>${dish}</small>`;
+      generic.innerHTML = `<img src="${dishImageSrc(recipe)}" alt="${dishImageAlt(recipe).replaceAll('"', '&quot;')}" />`;
       dishCard.insertBefore(generic, h2 || dishCard.firstChild);
       if (!document.querySelector('#journey-dish-style')) {
         const style = document.createElement('style');
