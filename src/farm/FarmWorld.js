@@ -33,7 +33,7 @@ export class FarmWorld {
     this.renderer.toneMappingExposure = 1.02;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    const ratio = Math.min(window.devicePixelRatio || 1, mobile ? 1.65 : 2);
+    const ratio = Math.min(window.devicePixelRatio || 1, mobile ? 1.1 : 1.25);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
 
@@ -59,7 +59,7 @@ export class FarmWorld {
     this.scene.add(new THREE.AmbientLight('#c3d8ba', 0.24));
     this.sun = new THREE.DirectionalLight('#fff0cd', 3.1);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+    this.sun.shadow.mapSize.set(mobile ? 512 : 1024, mobile ? 512 : 1024);
     this.sun.shadow.camera.left = -40;
     this.sun.shadow.camera.right = 40;
     this.sun.shadow.camera.top = 40;

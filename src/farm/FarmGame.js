@@ -7,7 +7,9 @@ import { VirtualJoystick } from '../game/VirtualJoystick.js';
 import { AudioEngine } from '../game/Audio.js';
 import { FarmHand } from './FarmHand.js';
 import { mountJourneyHud } from '../journey/hud.js';
-import { markCollected } from '../journey/index.js';
+import { markCollected, loadJourney, sceneRequirements } from '../journey/index.js';
+import { getRecipeById } from '../data/recipes.js';
+import { composedDishName } from '../i18n/ingredients.js';
 import { t, locale } from '../i18n/index.js';
 import { ingredientLabel } from '../i18n/ingredients.js';
 
@@ -35,6 +37,7 @@ export class FarmGame {
     this.hovered = null;
     this.capturedCount = 0;
     this.pointerStart = null;
+    this.lastHover = 0;
     this.raycaster = new THREE.Raycaster();
     this.pickProjection = new THREE.Vector3();
     this.pickCenter = new THREE.Vector3();
@@ -48,6 +51,8 @@ export class FarmGame {
       hud: document.querySelector('#farmHud'),
       roster: document.querySelector('#farmRoster'),
       progress: document.querySelector('#farmProgress'),
+      watchLabel: document.querySelector('.farm-watch__head span'),
+      watchSmall: document.querySelector('.farm-watch__head small'),
       captured: document.querySelector('#farmCaptured'),
       near: document.querySelector('#farmNearby'),
       toast: document.querySelector('#farmToast'),
@@ -124,7 +129,11 @@ export class FarmGame {
         this.hand.setVisible(true);
         this.hand.setScreen(nx, ny);
       }
-      this.updateHover(nx, ny);
+      const now = performance.now();
+      if (now - this.lastHover > 42) {
+        this.lastHover = now;
+        this.updateHover(nx, ny);
+      }
     };
     this.onPointerLeave = () => {
       this.hand.setVisible(false);
@@ -216,8 +225,8 @@ export class FarmGame {
     this.hovered = null;
     this.world.animals.clearHover();
     this.hand.grab();
-    this.updateCapturedUi();
     markCollected('farm', animal.type, 1);
+    this.renderRoster();
     this.handleDiscover(animal.meta);
     this.showToast(`捕到 ${animal.meta.label}`, `${animal.meta.epithet} · 已从这片林间带走。`, 'capture');
     if (this.audioStarted && this.audio.enabled) {
@@ -228,11 +237,45 @@ export class FarmGame {
   }
 
   updateCapturedUi() {
+    const journey = loadJourney();
+    if (journey) return;
     if (this.el.captured) this.el.captured.textContent = `${t('caught')} ${this.capturedCount} / ${FARM_TOTAL_ANIMALS}`;
   }
 
+  renderFarmRequirements(journey, recipe, reqs) {
+    const got = journey.collected?.farm || {};
+    let done = 0;
+    let total = 0;
+    for (const req of reqs) {
+      total += req.required;
+      done += Math.min(req.required, got[req.id] || 0);
+    }
+    if (this.el.watchLabel) this.el.watchLabel.textContent = t('ingredients');
+    if (this.el.watchSmall) this.el.watchSmall.innerHTML = `${composedDishName(recipe)}<span id="farmCaptured">${done}/${total}</span>`;
+    this.el.captured = document.querySelector('#farmCaptured');
+    this.el.progress.textContent = `${done} / ${total}`;
+    this.el.roster.innerHTML = reqs.length
+      ? reqs.map((req, index) => {
+        const current = Math.min(req.required, got[req.id] || 0);
+        const complete = current >= req.required;
+        return `<li class="farm-roster__item ${complete ? 'is-seen' : ''}" data-species="${req.id}">
+          <span class="farm-roster__mark">${String(index + 1).padStart(2, '0')}</span>
+          <span class="farm-roster__text"><b>${req.label}</b><small>${t('required')} ${current}/${req.required}</small></span>
+          <i aria-hidden="true"></i>
+        </li>`;
+      }).join('')
+      : `<li class="farm-roster__item is-seen"><span class="farm-roster__mark">✓</span><span class="farm-roster__text"><b>${t('complete')}</b><small>${t('sceneDone')}</small></span><i aria-hidden="true"></i></li>`;
+  }
+
+
   renderRoster() {
     if (!this.el.roster) return;
+    const journey = loadJourney();
+    const recipe = journey ? getRecipeById(journey.recipeId) : null;
+    if (journey && recipe) {
+      this.renderFarmRequirements(journey, recipe, sceneRequirements(recipe, 'farm'));
+      return;
+    }
     this.el.roster.innerHTML = FARM_ANIMALS.map((meta, index) => `
       <li class="farm-roster__item" data-species="${meta.id}">
         <span class="farm-roster__mark">${String(index + 1).padStart(2, '0')}</span>
@@ -314,7 +357,7 @@ export class FarmGame {
     if (this.seen.has(meta.id)) return;
     this.seen.add(meta.id);
     this.discoveryCount += 1;
-    this.el.progress.textContent = `${this.discoveryCount} / ${FARM_ANIMALS.length}`;
+    if (!loadJourney()) this.el.progress.textContent = `${this.discoveryCount} / ${FARM_ANIMALS.length}`;
     const item = this.el.roster?.querySelector(`[data-species="${meta.id}"]`);
     item?.classList.add('is-seen');
     this.showToast(`${meta.label} · ${meta.epithet}`, meta.description, meta.id);
@@ -323,7 +366,7 @@ export class FarmGame {
       this.audio.note(523.25 + this.discoveryCount * 22, now, 0.3, 0.022, 'sine');
       this.audio.note(783.99 + this.discoveryCount * 18, now + 0.09, 0.4, 0.014, 'sine');
     }
-    if (this.discoveryCount >= FARM_ANIMALS.length && !this.completionTimer) {
+    if (!loadJourney() && this.discoveryCount >= FARM_ANIMALS.length && !this.completionTimer) {
       this.completionTimer = window.setTimeout(() => this.finish(), 1600);
     }
   }

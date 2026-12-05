@@ -257,6 +257,8 @@ export function sceneUrl(scene) {
   for (const key of ['lang', 'debug']) {
     if (params.has(key)) keep.set(key, params.get(key));
   }
+  const journey = loadJourney();
+  if (journey && !journey.completed && currentScene(journey) === scene) keep.set('autostart', '1');
   const saved = localStorage.getItem('xunwei-language');
   if (!keep.has('lang') && saved) keep.set('lang', saved);
   const qs = keep.toString();

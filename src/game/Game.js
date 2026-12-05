@@ -8,7 +8,7 @@ import { RECIPES, getRecipeById, catchRequirements } from '../data/recipes.js';
 import { pendingRecipe, rerollPendingRecipe, buildPath, beginJourney, activeRecipe, loadJourney, markSceneComplete, advanceScene, nextScene, currentScene, beginScene, pauseScene, sceneUrl } from '../journey/index.js';
 import { composedDishName } from '../i18n/ingredients.js';
 import { dishImage } from '../data/dishArt.js';
-import { t, sceneLabel, localizeCuisine } from '../i18n/index.js';
+import { t, sceneLabel, localizeCuisine, locale, LOCALES, setLocale } from '../i18n/index.js';
 import { LAYOUT, isInPond } from '../world/layout.js';
 import { VirtualJoystick } from './VirtualJoystick.js';
 import { clamp } from '../utils.js';
@@ -71,6 +71,7 @@ export class Game {
     this.ui.syncSound(false);
     this.ui.setLoadingProgress(16);
     this.renderLandingRecommend();
+    this.renderHomeRecipeModal();
 
     this.audio = new AudioEngine();
 
@@ -145,6 +146,71 @@ export class Game {
       get controls() { return this.game.controls; },
       get nav() { return this.game.nav; },
     };
+  }
+
+  renderHomeRecipeModal() {
+    if (document.querySelector('#homeRecipeModal')) return;
+    const journey = loadJourney();
+    const recipe = this.forcedRecipeId
+      ? (getRecipeById(this.forcedRecipeId) || pendingRecipe())
+      : (journey && !journey.completed ? getRecipeById(journey.recipeId) : pendingRecipe());
+    if (!recipe) return;
+    const modal = document.createElement('section');
+    modal.id = 'homeRecipeModal';
+    modal.className = 'home-recipe-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    const path = buildPath(recipe).map((scene) => sceneLabel(scene)).join(' → ');
+    modal.innerHTML = `<div class="home-recipe-modal__scrim"></div>
+      <article class="home-recipe-modal__card">
+        <p class="home-recipe-modal__kicker">${t('yourDish')}</p>
+        <div class="home-recipe-modal__art">${dishImage(recipe, 'home-recipe-modal__image')}</div>
+        <p class="home-recipe-modal__meta">${localizeCuisine(recipe.cuisine)} · ${path}</p>
+        <h1>${composedDishName(recipe)}</h1>
+        <p class="home-recipe-modal__hint">${t('homeHint')}</p>
+        <label class="home-recipe-modal__lang"><span>${t('language')}</span><select>${LOCALES.map((item) => `<option value="${item.id}" ${item.id === locale() ? 'selected' : ''}>${item.label}</option>`).join('')}</select></label>
+        <button type="button" class="home-recipe-modal__start">${t('start')} →</button>
+      </article>`;
+    document.body.append(modal);
+    modal.querySelector('.home-recipe-modal__start').addEventListener('click', () => this.startFromHomeModal(recipe));
+    modal.querySelector('.home-recipe-modal__lang select')?.addEventListener('change', (event) => {
+      if (!loadJourney()) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('recipe', recipe.id);
+        window.history.replaceState(null, '', url);
+      }
+      setLocale(event.target.value, { reload: true });
+    });
+    if (!document.querySelector('#home-recipe-modal-style')) {
+      const style = document.createElement('style');
+      style.id = 'home-recipe-modal-style';
+      style.textContent = `.home-recipe-modal{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:22px;font-family:"Noto Serif SC","Songti SC",serif}.home-recipe-modal__scrim{position:absolute;inset:0;background:radial-gradient(circle at 50% 30%,rgba(30,44,35,.38),rgba(8,13,11,.86) 74%);backdrop-filter:blur(5px)}.home-recipe-modal__card{position:relative;width:min(520px,100%);padding:28px 30px 24px;display:flex;flex-direction:column;align-items:center;text-align:center;background:linear-gradient(155deg,#f2e7d1,#dfcfb0);border:1px solid rgba(123,93,48,.3);box-shadow:0 35px 110px rgba(0,0,0,.52);animation:homeModalRise .7s cubic-bezier(.2,.8,.2,1) both}.home-recipe-modal__kicker{margin:0 0 14px;color:rgba(81,67,42,.6);font-size:9px;letter-spacing:.24em;text-transform:uppercase}.home-recipe-modal__art{width:100%;aspect-ratio:800/430;overflow:hidden;border-radius:2px;box-shadow:0 12px 30px rgba(66,46,22,.22)}.home-recipe-modal__image{display:block;width:100%;height:100%;object-fit:cover}.home-recipe-modal__meta{margin:15px 0 3px;color:#a07842;font-size:9px;letter-spacing:.16em}.home-recipe-modal h1{margin:4px 0 12px;color:#25382d;font-size:clamp(25px,3.4vw,38px);font-weight:500;line-height:1.16;letter-spacing:.04em}.home-recipe-modal__hint{margin:0;max-width:410px;color:rgba(48,48,37,.62);font-family:"Noto Sans SC",sans-serif;font-size:10px;line-height:1.8}.home-recipe-modal__lang{display:flex;align-items:center;gap:8px;margin-top:14px;color:rgba(55,49,35,.55);font-family:"Noto Sans SC",sans-serif;font-size:9px;letter-spacing:.08em}.home-recipe-modal__lang select{border:1px solid rgba(89,72,43,.28);background:rgba(255,255,255,.28);color:#3b3425;font:inherit;font-size:10px;padding:5px 8px;border-radius:2px}.home-recipe-modal__start{margin:22px auto 0;min-width:148px;border:0;border-radius:1px;padding:12px 26px;background:#263f32;color:#f2e3c2;font:inherit;font-size:15px;letter-spacing:.18em;cursor:pointer;box-shadow:0 8px 22px rgba(28,44,35,.22);transition:background .2s,transform .2s}.home-recipe-modal__start:hover{background:#345743;transform:translateY(-1px)}@keyframes homeModalRise{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}@media(max-width:600px){.home-recipe-modal{padding:12px}.home-recipe-modal__card{padding:20px 18px 18px}.home-recipe-modal__art{aspect-ratio:800/500}.home-recipe-modal__hint{font-size:9px}.home-recipe-modal__start{margin-top:16px;width:100%}}`;
+      document.head.append(style);
+    }
+  }
+
+  async startFromHomeModal(recipe) {
+    if (this.transitioning) return;
+    const modal = document.querySelector('#homeRecipeModal');
+    const journey = loadJourney();
+    if (journey && !journey.completed) {
+      const scene = currentScene(journey);
+      if (scene !== 'fish') {
+        window.location.href = sceneUrl(scene);
+        return;
+      }
+      modal?.remove();
+      await this.startRound(getRecipeById(journey.recipeId) || recipe);
+      return;
+    }
+    beginJourney(recipe);
+    modal?.remove();
+    if (recipe.ingredients.some((i) => i.source === 'pond')) {
+      await this.startRound(recipe);
+      return;
+    }
+    const first = buildPath(recipe)[0] || 'kitchen';
+    window.location.href = sceneUrl(first);
   }
 
   renderLandingRecommend() {

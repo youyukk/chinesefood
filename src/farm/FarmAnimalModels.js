@@ -42,7 +42,7 @@ function place(geometry, { position = [0, 0, 0], rotation = [0, 0, 0], scale = [
 }
 
 function sphere(color, position, scale, rotation = [0, 0, 0]) {
-  const geo = new THREE.SphereGeometry(1, 10, 8);
+  const geo = new THREE.SphereGeometry(1, 8, 6);
   tint(geo, color);
   return place(geo, { position, scale, rotation });
 }
@@ -72,7 +72,7 @@ function capsule(color, position, radius, length, rotation = [0, 0, 0]) {
 }
 
 function torus(color, position, radius, tube, rotation = [0, 0, 0]) {
-  const geo = new THREE.TorusGeometry(radius, tube, 5, 10);
+  const geo = new THREE.TorusGeometry(radius, tube, 4, 8);
   tint(geo, color);
   return place(geo, { position, rotation });
 }

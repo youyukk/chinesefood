@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FARM, FARM_ANIMALS, FARM_ANIMAL_COUNTS } from './FarmConfig.js';
 import { PI2, SeededRandom, clamp, damp, dampAngle, makeCanvasTexture } from '../utils.js';
 import {
@@ -11,6 +12,7 @@ import {
   createPig,
   createFrog,
   createRabbit,
+  ANIMAL_MATERIAL,
 } from './FarmAnimalModels.js';
 
 const BUILDERS = {
@@ -44,6 +46,7 @@ export class FarmAnimals {
     this.discoveryEnabled = false;
     this.capturedCount = 0;
     this.hovered = null;
+    this.aiAccumulator = 0;
     this.rng = new SeededRandom(0xf4a6e2);
     this.buildHighlight();
     this.build();
@@ -90,9 +93,42 @@ export class FarmAnimals {
     const scale = options.scale ?? this.rng.range(0.94, 1.06) * readability;
     built.visual.scale.setScalar(scale);
     animal.visualScale = scale;
+    this.flattenVisual(built, metaId);
     if (built.ears) animal.earPhase = this.rng.range(0, PI2);
     this.animals.push(animal);
     return animal;
+  }
+
+  /**
+   * 260 只动物如果每只保留头/腿/翅膀多个 Mesh，主渲染 + 阴影会有两千多次 draw call，
+   * 鼠标转向会明显拖滞。把一只动物的所有部件在静止姿势下烘进一个 Mesh，
+   * 保留整体移动、跳跃和身体的呼吸，换取 1/7 左右的 draw call。
+   */
+  flattenVisual(built, metaId) {
+    const visual = built.visual;
+    visual.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(visual.matrixWorld).invert();
+    const geometries = [];
+    visual.traverse((child) => {
+      if (!child.isMesh || !child.geometry) return;
+      const geometry = child.geometry.clone();
+      const matrix = new THREE.Matrix4().copy(inv).multiply(child.matrixWorld);
+      geometry.applyMatrix4(matrix);
+      geometries.push(geometry);
+    });
+    if (geometries.length <= 1) return;
+    const merged = mergeGeometries(geometries, false);
+    if (!merged) return;
+    const mesh = new THREE.Mesh(merged, ANIMAL_MATERIAL);
+    mesh.castShadow = metaId === 'cow' || metaId === 'sheep' || metaId === 'pig';
+    mesh.receiveShadow = false;
+    visual.clear();
+    visual.add(mesh);
+    built.head = null;
+    built.legs = [];
+    built.tail = null;
+    built.wings = [];
+    built.ears = null;
   }
 
   speedFor(type) {
@@ -319,6 +355,11 @@ export class FarmAnimals {
   }
 
   update(dt, time, playerPosition) {
+    this.updateHighlight(time);
+    this.aiAccumulator += dt;
+    if (this.aiAccumulator < 1 / 30) return;
+    const stepDt = Math.min(0.08, this.aiAccumulator);
+    this.aiAccumulator = 0;
     const playerX = playerPosition.x;
     const playerZ = playerPosition.z;
     for (const animal of this.animals) {
@@ -337,7 +378,7 @@ export class FarmAnimals {
         continue;
       }
 
-      animal.timer -= dt;
+      animal.timer -= stepDt;
       if (animal.state === 'walk') {
         if (!animal.target || animal.timer <= 0) {
           animal.state = 'idle';
@@ -355,15 +396,15 @@ export class FarmAnimals {
             animal.moving = false;
           } else {
             const heading = Math.atan2(-dz, dx);
-            animal.root.rotation.y = dampAngle(animal.root.rotation.y, heading, 5.2, dt);
-            const step = Math.min(dist, animal.speed * dt * (animal.type === 'rabbit' || animal.type === 'frog' ? 1.4 : 1));
+            animal.root.rotation.y = dampAngle(animal.root.rotation.y, heading, 5.2, stepDt);
+            const step = Math.min(dist, animal.speed * stepDt * (animal.type === 'rabbit' || animal.type === 'frog' ? 1.4 : 1));
             const vx = Math.cos(animal.root.rotation.y) * step;
             const vz = -Math.sin(animal.root.rotation.y) * step;
             animal.root.position.x += vx;
             animal.root.position.z += vz;
             animal.moving = true;
-            animal.walkPhase += dt * (animal.type === 'rabbit' ? 13 : animal.type === 'frog' ? 10 : 7.5);
-            if (animal.hopHeight > 0) animal.hopPhase += dt * (animal.type === 'rabbit' ? 8.5 : 6.5);
+            animal.walkPhase += stepDt * (animal.type === 'rabbit' ? 13 : animal.type === 'frog' ? 10 : 7.5);
+            if (animal.hopHeight > 0) animal.hopPhase += stepDt * (animal.type === 'rabbit' ? 8.5 : 6.5);
           }
         }
       } else if (animal.timer <= 0) {
@@ -385,11 +426,10 @@ export class FarmAnimals {
       } else {
         animal.visual.rotation.z = 0;
       }
-      this.animateLegs(animal, moving, dt, time);
-      this.animateHead(animal, moving, dt, time);
+      this.animateLegs(animal, moving, stepDt, time);
+      this.animateHead(animal, moving, stepDt, time);
       this.animateBody(animal, moving, time);
     }
-    this.updateHighlight(time);
   }
 
   animateLegs(animal, moving, dt, time) {
@@ -404,6 +444,7 @@ export class FarmAnimals {
   }
 
   animateHead(animal, moving, dt, time) {
+    if (!animal.head) return;
     let target = 0;
     let targetY = 0;
     if (animal.type === 'cow' || animal.type === 'sheep') {
@@ -453,6 +494,7 @@ export class FarmAnimals {
   }
 
   animateIdle(animal, dt, time) {
+    if (!animal.head) return;
     // 栖在鸽楼上的鸽子只有头部轻动，不改变位置。
     let target = 0;
     if (animal.type === 'pigeon') {
