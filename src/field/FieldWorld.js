@@ -32,8 +32,8 @@ export class FieldWorld {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.01;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    const ratio = Math.min(window.devicePixelRatio || 1, mobile ? 1.65 : 2);
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    const ratio = Math.min(window.devicePixelRatio || 1, mobile ? 1.1 : 1.3);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
 
@@ -56,7 +56,7 @@ export class FieldWorld {
     this.scene.add(new THREE.AmbientLight('#c8d6b7', 0.26));
     this.sun = new THREE.DirectionalLight('#fff0cd', 3.12);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+    this.sun.shadow.mapSize.set(mobile ? 512 : 1024, mobile ? 512 : 1024);
     this.sun.shadow.camera.left = -58;
     this.sun.shadow.camera.right = 58;
     this.sun.shadow.camera.top = 48;

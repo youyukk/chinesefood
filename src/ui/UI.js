@@ -68,6 +68,7 @@ export class UI {
       resultSteps: $('#resultSteps'),
       resultDishName: $('#resultDishName'),
       nextDishButton: $('#nextDishButton'),
+      fishLeaveButton: $('#fishLeaveButton'),
       resultHome: $('#resultHome'),
       failScreen: $('#failScreen'),
       failLead: $('#failLead'),
@@ -110,6 +111,7 @@ export class UI {
     this.el.catchButton?.addEventListener('click', () => this.callbacks.onCatchButton?.());
     this.el.dismissHint?.addEventListener('click', () => this.hideControlHint());
     this.el.nextDishButton?.addEventListener('click', () => this.callbacks.onNextRound?.());
+    this.el.fishLeaveButton?.addEventListener('click', () => this.callbacks.onLeaveFish?.());
     this.el.resultHome?.addEventListener('click', () => this.callbacks.onHome?.());
     this.el.retryButton?.addEventListener('click', () => this.callbacks.onRetry?.());
     this.el.failHome?.addEventListener('click', () => this.callbacks.onHome?.());
@@ -473,7 +475,18 @@ export class UI {
     this.hideTooltip();
   }
 
+  showFishLeave(label) {
+    if (!this.el.fishLeaveButton) return;
+    this.el.fishLeaveButton.textContent = label || t('goNext');
+    this.el.fishLeaveButton.hidden = false;
+  }
+
+  hideFishLeave() {
+    if (this.el.fishLeaveButton) this.el.fishLeaveButton.hidden = true;
+  }
+
   showResult({ recipe, elapsed, inventory, grade }) {
+    this.hideFishLeave();
     const requirements = catchRequirements(recipe);
     const requiredIds = new Set(requirements.map((req) => req.species));
     const caughtEntries = Object.entries(inventory).filter(([, count]) => count > 0);

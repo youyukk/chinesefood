@@ -7,6 +7,7 @@ import { VirtualJoystick } from '../game/VirtualJoystick.js';
 import { AudioEngine } from '../game/Audio.js';
 import { mountJourneyHud } from '../journey/hud.js';
 import { markCollected } from '../journey/index.js';
+import { FarmHand } from '../farm/FarmHand.js';
 import { t, locale } from '../i18n/index.js';
 import { ingredientLabel } from '../i18n/ingredients.js';
 
@@ -83,6 +84,8 @@ export class FieldGame {
     this.controls.setStart(FIELD.spawn.x, FIELD.spawn.z, FIELD.spawn.yaw, FIELD.spawn.pitch);
     this.controls.setEnabled(false);
 
+    this.hand = new FarmHand(this.world.camera, { scale: 0.2 });
+    this.hand.setVisible(false);
     this.setupCursor();
 
     this.joystick = new VirtualJoystick({
@@ -103,35 +106,33 @@ export class FieldGame {
 
   setupCursor() {
     this.cursorEl = this.el.cursor;
-    if (this.mobile || !this.cursorEl) return;
-    document.body.classList.add('field-cursor-active');
-    this.cursorEl.classList.add('is-visible');
+    if (this.cursorEl) this.cursorEl.style.display = 'none';
+    if (this.mobile) return;
+    document.body.classList.add('field-hand-active');
     this.onCursorMove = (event) => {
       if (event.pointerType === 'touch') return;
-      this.moveCursor(event.clientX, event.clientY);
-      if (event.target === this.canvas && this.state === 'playing') {
-        this.updateHover(event.clientX, event.clientY);
-      } else {
+      if (event.target !== this.canvas || this.state !== 'playing') {
+        this.hand.setVisible(false);
         this.clearHover();
+        return;
       }
+      const rect = this.canvas.getBoundingClientRect();
+      const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      this.hand.setVisible(true);
+      this.hand.setScreen(nx, ny);
+      this.updateHover(event.clientX, event.clientY);
     };
     this.onCursorLeave = () => {
-      this.cursorEl.classList.remove('is-visible');
+      this.hand.setVisible(false);
       this.clearHover();
     };
-    this.onCursorEnter = () => this.cursorEl.classList.add('is-visible');
     window.addEventListener('pointermove', this.onCursorMove, { passive: true });
     document.addEventListener('pointerleave', this.onCursorLeave);
-    document.addEventListener('pointerenter', this.onCursorEnter);
-  }
-
-  moveCursor(x, y) {
-    if (!this.cursorEl) return;
-    this.cursorEl.style.transform = `translate3d(${x - 19}px, ${y - 3}px, 0)`;
   }
 
   updateHover(clientX, clientY) {
-    if (!this.cursorEl || this.state !== 'playing') return;
+    if (this.state !== 'playing') return;
     const now = performance.now();
     if (now - this.lastHoverRay < 55) return;
     this.lastHoverRay = now;
@@ -149,7 +150,7 @@ export class FieldGame {
     if (!this.hovered || this.hovered.entry !== hit.entry || this.hovered.instanceId !== hit.instanceId) {
       if (this.hovered) this.world.crops.fadeHighlight(this.hovered.entry, 0.16);
       this.hovered = { entry: hit.entry, instanceId: hit.instanceId };
-      this.cursorEl.classList.add('is-over-crop');
+      this.cursorEl?.classList.add('is-over-crop');
     }
     this.world.crops.refreshHighlight(hit.entry, hit.instanceId, 0.8);
   }
@@ -161,10 +162,7 @@ export class FieldGame {
   }
 
   clenchCursor() {
-    if (!this.cursorEl) return;
-    this.cursorEl.classList.remove('is-grabbing');
-    void this.cursorEl.offsetWidth;
-    this.cursorEl.classList.add('is-grabbing');
+    this.hand?.grab();
   }
 
   renderRoster() {
@@ -381,6 +379,7 @@ export class FieldGame {
       this.controls.update(dt, this.time);
     }
     this.joystick.setEnabled(this.mobile && this.state === 'playing' && this.controls.enabled);
+    this.hand.update(dt, this.time);
     if (this.hovered && this.state === 'playing') {
       this.world.crops.refreshHighlight(this.hovered.entry, this.hovered.instanceId, 0.8);
     }

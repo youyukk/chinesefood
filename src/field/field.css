@@ -1165,3 +1165,7 @@ body.field-cursor-active .field-cursor {
     cursor: auto !important;
   }
 }
+
+
+/* 与农场一致的 3D 手型指针 */
+body.field-hand-active #game-canvas { cursor: none; }

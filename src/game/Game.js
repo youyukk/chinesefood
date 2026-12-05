@@ -50,6 +50,7 @@ export class Game {
     this.failTimer = null;
     this.hover = { active: false, x: 0, y: 0, ndc: new THREE.Vector2() };
     this.hoverAccumulator = 0;
+    this.requirementsMet = false;
     this.hintAccumulator = 0;
     this.lastInWater = null;
     this.hasShownWadeTip = false;
@@ -65,6 +66,7 @@ export class Game {
       onCloseHelp: () => this.closeHelp(),
       onCatchButton: () => this.handleCatchButton(),
       onNextRound: () => this.handleNextRound(),
+      onLeaveFish: () => this.handleLeaveFish(),
       onRetry: () => this.handleRetry(),
       onHome: () => this.goHome(),
     });
@@ -371,6 +373,8 @@ export class Game {
     }
 
     this.currentRecipe = recipe;
+    this.requirementsMet = false;
+    this.ui.hideFishLeave();
     this.lastRecipeId = recipe.id;
     this.roundNumber += 1;
     this.inventory = {};
@@ -731,8 +735,13 @@ export class Game {
     this.audio.splash(1);
     window.setTimeout(() => this.audio.catchSound(), 90);
 
-    if (this.isRecipeComplete()) {
-      this.completeRound();
+    if (this.isRecipeComplete() && !this.requirementsMet) {
+      this.requirementsMet = true;
+      this.ui.setTargetInfo('食材已齐 · 可继续捕捞，或前往下一站', { ready: true });
+      this.ui.showCompletionWhisper('食材已齐 · 继续玩一会儿，或点击右下角前往下一站');
+      const upcoming = activeRecipe() ? nextScene() : null;
+      this.ui.showFishLeave(upcoming ? `${t('recipeReady')} · ${t('goNext')} ${sceneLabel(upcoming)}` : t('goNext'));
+      this.endCatchLock();
     } else {
       this.unlockTimer = window.setTimeout(() => {
         if (this.state === 'playing') this.endCatchLock();
@@ -750,8 +759,15 @@ export class Game {
     }
   }
 
+  handleLeaveFish() {
+    if (!this.requirementsMet || this.state !== 'playing') return;
+    this.ui.hideFishLeave();
+    this.completeRound();
+  }
+
   completeRound() {
     if (this.state !== 'playing') return;
+    this.ui.hideFishLeave();
     this.state = 'completing';
     this.netBusy = false;
     this.controls.setEnabled(false);
@@ -787,7 +803,7 @@ export class Game {
   }
 
   failRound() {
-    if (this.state !== 'playing') return;
+    if (this.state !== 'playing' || this.requirementsMet) return;
     this.state = 'fail';
     this.roundElapsed = this.roundLimit;
     this.ui.updateTimer(0, this.roundLimit);
@@ -870,7 +886,7 @@ export class Game {
       this.mobile && this.controls.enabled && this.state === 'playing',
     );
 
-    if (this.state === 'playing' && !document.hidden) {
+    if (this.state === 'playing' && !document.hidden && !this.requirementsMet) {
       this.roundElapsed += dt;
       this.ui.updateTimer(this.roundLimit - this.roundElapsed, this.roundLimit);
       if (this.roundElapsed >= this.roundLimit) {
