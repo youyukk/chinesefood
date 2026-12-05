@@ -123,7 +123,7 @@ export async function mountJourneyHud(scene) {
     // 本地化菜名由 recipe 卡负责；这里保持信息稳定，语言切换会重载。
     timer.textContent = formatDuration(totalElapsed(current));
     if (thumb) { thumb.src = dishImageSrc(curRecipe); thumb.alt = dishImageAlt(curRecipe); }
-    sceneLine.innerHTML = `<span>${scene === 'kitchen' ? t('recipeReady') : (complete ? t('sceneDone') : t('needThisScene'))}</span><b>${sceneLabel(scene)} · ${formatDuration(sceneElapsed(scene, current))}</b>`;
+    sceneLine.innerHTML = `<span>${scene === 'kitchen' ? t('kitchen') : (complete ? t('sceneDone') : t('needThisScene'))}</span><b>${sceneLabel(scene)} · ${formatDuration(sceneElapsed(scene, current))}</b>`;
     if (!onCurrent) {
       list.innerHTML = '';
       bar.style.width = '100%';
@@ -133,9 +133,9 @@ export async function mountJourneyHud(scene) {
       return;
     }
     if (scene === 'kitchen') {
-      list.innerHTML = `<li class="is-done"><i></i>${t('recipeReady')}<em>${curRecipe.ingredients.filter((i) => i.source !== 'pantry').length}</em></li>`;
+      list.innerHTML = `<li class="is-done"><i></i>${t('prepFlow')}<em>${curRecipe.ingredients.filter((i) => i.source !== 'pantry').length}</em></li>`;
       bar.style.width = '100%';
-      note.textContent = t('cooking');
+      note.textContent = t('prepShort');
       actions.innerHTML = `<span class="journey-hud__link">${t('sceneTime')} ${formatDuration(sceneElapsed('kitchen', current))}</span>`;
       return;
     }

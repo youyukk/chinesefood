@@ -1,7 +1,7 @@
 {
   "name": "xunwei-shantang",
   "private": true,
-  "version": "0.11.2",
+  "version": "0.11.3",
   "type": "module",
   "description": "寻味山河 · 鱼塘篇 — 第一人称中式食材采集网页游戏 Demo",
   "scripts": {

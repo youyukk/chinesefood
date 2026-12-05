@@ -1060,3 +1060,7 @@
   text-shadow: 0 2px 8px rgba(0,0,0,.5);
 }
 .journey-dish-art { position: relative; }
+
+
+.kitchen-dish__again { display:none; margin:0 auto 18px; align-items:center; justify-content:center; }
+.kitchen-dish__again.is-visible { display:inline-flex; }

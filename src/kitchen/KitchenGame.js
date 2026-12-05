@@ -6,7 +6,7 @@ import { KitchenAudio } from './KitchenAudio.js';
 import { PlayerControls } from '../game/Controls.js';
 import { VirtualJoystick } from '../game/VirtualJoystick.js';
 import { mountJourneyHud } from '../journey/hud.js';
-import { completeJourney, loadJourney, currentScene, sceneElapsed, formatDuration } from '../journey/index.js';
+import { completeJourney, clearJourney, loadJourney, currentScene, sceneElapsed, formatDuration } from '../journey/index.js';
 import { getRecipeById } from '../data/recipes.js';
 import { composedDishName, ingredientLabel } from '../i18n/ingredients.js';
 import { dishImageSrc, dishImageAlt } from '../data/dishArt.js';
@@ -73,6 +73,7 @@ export class KitchenGame {
       dishTotal: document.querySelector('#kitchenDishTotal'),
       dishStages: document.querySelector('#kitchenDishStages'),
       dishRestart: document.querySelector('#kitchenDishRestart'),
+      dishAgain: document.querySelector('#kitchenDishAgain'),
       sound: document.querySelector('#kitchenSound'),
       joystick: document.querySelector('#kitchenJoystick'),
     };
@@ -130,20 +131,26 @@ export class KitchenGame {
     this.journeyMode = true;
     const dish = composedDishName(recipe);
     const nonPantry = recipe.ingredients.filter((ingredient) => ingredient.source !== 'pantry');
-    this.ingredients = nonPantry.map((ingredient, index) => ({
-      id: ingredient.species || ingredient.animal || ingredient.crop || `journey-${index}`,
-      label: ingredientLabel(ingredient) || ingredient.name,
-      short: (ingredientLabel(ingredient) || ingredient.name || '膳').slice(0, 1),
-      group: ingredient.source,
-      color: '#b8864e',
-      station: null,
-      processedLabel: ingredientLabel(ingredient) || ingredient.name,
-      rawHint: t('recipeReady'),
-      selectedHint: t('recipeReady'),
-      description: '',
-      processed: true,
-      ready: true,
-    }));
+    this.ingredients = nonPantry.map((ingredient, index) => {
+      const id = ingredient.species || ingredient.animal || ingredient.crop || `journey-${index}`;
+      const label = ingredientLabel(ingredient) || ingredient.name;
+      const grain = id === 'wheat' || id === 'rice';
+      return {
+        id,
+        label,
+        short: label.slice(0, 1),
+        group: ingredient.source,
+        color: grain ? (id === 'rice' ? '#e9dfc1' : '#d9bb6d') : '#b8864e',
+        station: grain ? 'mill' : 'sink',
+        processedLabel: grain ? (id === 'rice' ? t('cookedRice') : t('flour')) : `${label} · ${t('washCut')}`,
+        rawHint: grain ? t('grainHint') : t('washHint'),
+        selectedHint: grain ? t('sendMill') : t('sendSink'),
+        description: '',
+        duration: grain ? 2.6 : 2.1,
+        processed: false,
+        ready: false,
+      };
+    });
     const cook = this.el.hud?.querySelector('.kitchen-cook');
     const intro = this.el.intro;
     if (intro) {
@@ -151,8 +158,8 @@ export class KitchenGame {
       const desc = intro.querySelector('.kitchen-intro__desc');
       const hint = intro.querySelector('.kitchen-intro__hint');
       if (sub) sub.textContent = dish;
-      if (desc) desc.textContent = `${t('recipeReady')} · ${nonPantry.map((ingredient) => ingredientLabel(ingredient) || ingredient.name).join(' · ')}`;
-      if (hint) hint.textContent = t('sceneTime');
+      if (desc) desc.textContent = `${t('prepHint')} · ${nonPantry.map((ingredient) => ingredientLabel(ingredient) || ingredient.name).join(' · ')}`;
+      if (hint) hint.textContent = t('prepHint');
       const start = intro.querySelector('#kitchenIntroStart .brush-button__text');
       if (start) start.textContent = t('goKitchen');
     }
@@ -160,26 +167,21 @@ export class KitchenGame {
       const h2 = cook.querySelector('h2');
       if (h2) h2.textContent = dish;
       const step = cook.querySelector('#kitchenStep');
-      if (step) step.textContent = t('recipeReady');
+      if (step) step.textContent = t('prepHint');
       const note = cook.querySelector('.kitchen-cook__note');
       if (note) note.textContent = nonPantry.map((ingredient) => ingredientLabel(ingredient) || ingredient.name).join(' · ');
       const headSpan = cook.querySelector('.kitchen-cook__head span');
       if (headSpan) headSpan.textContent = t('journey');
       const headSmall = cook.querySelector('.kitchen-cook__head small');
       if (headSmall) headSmall.textContent = t('sceneTime');
-      const list = cook.querySelector('#kitchenIngredients');
-      if (list) {
-        list.innerHTML = nonPantry.map((ingredient) => `
-          <li class="kitchen-ingredient is-ready">
-            <span class="kitchen-ingredient__icon" style="--crop-color:#b8864e">${(ingredientLabel(ingredient) || ingredient.name || '膳').slice(0, 1)}</span>
-            <span class="kitchen-ingredient__body"><b>${ingredientLabel(ingredient) || ingredient.name}</b><small>${t('recipeReady')}</small></span>
-            <i aria-hidden="true"></i>
-          </li>`).join('');
-      }
+      this.renderIngredients();
       const actions = cook.querySelector('#kitchenActions');
       if (actions) {
-        actions.innerHTML = `<button id="kitchenCookButton" class="is-cook is-ready" type="button"><span>火</span>${t('start')}</button>`;
-        actions.querySelector('#kitchenCookButton').addEventListener('click', () => this.handleStation('stove'));
+        actions.innerHTML = `<button type="button" data-station="sink"><span>洗</span>${t('sink')}</button>
+          <button type="button" data-station="mill"><span>磨</span>${t('mill')}</button>
+          <button id="kitchenCookButton" class="is-cook" type="button" disabled><span>火</span>${t('cookAll')}</button>`;
+        this.el.actions = actions;
+        this.el.cookButton = actions.querySelector('#kitchenCookButton');
       }
     }
     // 成品卡：用菜名首字做简洁的通用盘面，避免继续显示番茄面插画。
@@ -195,6 +197,10 @@ export class KitchenGame {
       if (eyebrow) eyebrow.textContent = `${t('dishComplete')} · ${recipe.cuisine}`;
       const restart = dishCard.querySelector('#kitchenDishRestart');
       if (restart) restart.style.display = 'none';
+      const again = dishCard.querySelector('#kitchenDishAgain .brush-button__text');
+      if (again) again.textContent = t('again');
+      this.el.dishAgain = dishCard.querySelector('#kitchenDishAgain');
+      if (this.el.dishAgain) this.el.dishAgain.classList.remove('is-visible');
       const generic = document.createElement('div');
       generic.className = 'journey-dish-art';
       generic.innerHTML = `<img src="${dishImageSrc(recipe)}" alt="${dishImageAlt(recipe).replaceAll('"', '&quot;')}" />`;
@@ -206,6 +212,16 @@ export class KitchenGame {
         document.head.append(style);
       }
     }
+  }
+
+  restartWithNewDish() {
+    clearJourney();
+    const url = new URL('./index.html', window.location.href);
+    const params = new URLSearchParams(window.location.search);
+    params.delete('recipe');
+    params.delete('autostart');
+    url.search = params.toString();
+    window.location.href = url.toString();
   }
 
   localizedKitchenItems() {
@@ -225,8 +241,9 @@ export class KitchenGame {
 
   refreshJourneyKitchenUi() {
     if (!this.journeyMode || !this.el.cookButton) return;
-    this.el.cookButton.disabled = this.phase === 'cooking' || this.phase === 'done';
-    this.el.cookButton.classList.toggle('is-ready', this.phase === 'prep');
+    const allReady = this.allReady();
+    this.el.cookButton.disabled = !allReady || this.phase === 'cooking' || this.phase === 'done';
+    this.el.cookButton.classList.toggle('is-ready', allReady && this.phase === 'prep');
   }
 
   renderIngredients() {
@@ -266,6 +283,7 @@ export class KitchenGame {
     this.el.introStart?.addEventListener('click', () => this.begin());
     this.el.sound?.addEventListener('click', () => this.toggleSound());
     this.el.dishRestart?.addEventListener('click', () => this.resetDish());
+    this.el.dishAgain?.addEventListener('click', () => this.restartWithNewDish());
     this.el.ingredientList?.addEventListener('click', (event) => {
       const row = event.target.closest('[data-ingredient]');
       if (row) this.selectIngredient(row.dataset.ingredient);
@@ -330,7 +348,7 @@ export class KitchenGame {
       this.phase = 'prep';
       this.updateIngredientUi();
       this.refreshJourneyKitchenUi();
-      this.updateStep(t('recipeReady'));
+      this.updateStep(t('prepHint'));
     } else {
       this.resetIngredients({ keepStart: true });
     }
@@ -342,7 +360,7 @@ export class KitchenGame {
     } catch {
       this.audioStarted = false;
     }
-    this.showToast(this.journeyMode ? composedDishName(this.journeyRecipe) : '一碗面 · 开始备菜', this.journeyMode ? t('recipeReady') : '选小麦送进磨粉机；西红柿、小葱放进水槽洗切；四样备齐后一起下锅。', 'intro');
+    this.showToast(this.journeyMode ? composedDishName(this.journeyRecipe) : '一碗面 · 开始备菜', this.journeyMode ? t('prepShort') : '选小麦送进磨粉机；西红柿、小葱放进水槽洗切；四样备齐后一起下锅。', 'intro');
   }
 
   resetIngredients({ keepStart = false } = {}) {
@@ -380,11 +398,11 @@ export class KitchenGame {
   }
 
   handleStation(station) {
-    if (this.journeyMode && station !== 'stove') return;
     if (this.state !== 'playing' || this.phase === 'done') return;
     if (this.phase === 'processing' || this.phase === 'cooking') return;
     if (station === 'stove') {
       if (this.allReady()) this.startCooking();
+      else if (this.journeyMode) this.showToast(t('prepHint'), t('prepHint'), 'reach');
       else this.showToast('还差一味', '把小麦、西红柿、小葱都处理好，四样齐了才能下锅。', 'reach');
       return;
     }
@@ -399,11 +417,11 @@ export class KitchenGame {
       return;
     }
     if (station === 'sink' && item.station !== 'sink') {
-      this.showToast(item.id === 'wheat' ? '小麦要走磨粉机' : '这样不用洗切', item.id === 'wheat' ? '小麦放进水槽洗不出一碟面粉，送进右边磨粉机。' : '鸡蛋已经打散，直接等最后下锅。', 'reach');
+      this.showToast(t('grainHint'), t('sendMill'), 'reach');
       return;
     }
     if (station === 'mill' && item.station !== 'mill') {
-      this.showToast('磨粉机只磨谷物', `${item.label}不用磨粉，放进水槽洗切就好。`, 'reach');
+      this.showToast(t('washHint'), t('sendSink'), 'reach');
       return;
     }
     if (!item.station) {
@@ -421,12 +439,12 @@ export class KitchenGame {
     if (station === 'sink') this.world.stations.startWash(item.color);
     else this.world.stations.startMill();
     this.showProcess(
-      station === 'sink' ? '水洗 · 切配' : '石磨 · 磨粉',
-      station === 'sink' ? `${item.label}正在水槽里冲洗、切好，约 ${item.duration.toFixed(1)} 秒。` : `${item.label}正在磨粉，石轮转起来，约 ${item.duration.toFixed(1)} 秒。`,
+      station === 'sink' ? t('sink') : t('mill'),
+      station === 'sink' ? `${item.label} · ${t('washHint')}` : `${item.label} · ${t('grainHint')}`,
       item.duration,
     );
     this.updateIngredientUi();
-    this.updateStep(station === 'sink' ? `水槽正在处理${item.label}…` : `磨粉机正在处理${item.label}…`);
+    this.updateStep(station === 'sink' ? `${t('sink')} · ${item.label}` : `${t('mill')} · ${item.label}`);
     if (this.audioStarted && this.audio.enabled) {
       const now = this.audio.now();
       this.audio.note(station === 'sink' ? 620 : 180, now, 0.2, 0.02, station === 'sink' ? 'sine' : 'triangle');
@@ -454,15 +472,15 @@ export class KitchenGame {
     }
     if (item) item.processed = true;
     this.updateIngredientUi();
-    this.showToast(`备好 · ${item?.processedLabel || ''}`, item?.description || '', 'ready');
+    this.showToast(`${t('complete')} · ${item?.processedLabel || ''}`, item?.description || '', 'ready');
     if (this.audioStarted && this.audio.enabled) {
       const now = this.audio.now();
       this.audio.note(523.25, now, 0.25, 0.018, 'sine');
       this.audio.note(783.99, now + 0.08, 0.32, 0.012, 'sine');
     }
     if (this.allReady()) {
-      this.updateStep('四样都备好了，点「全部下锅」，火开四秒。');
-      this.showToast('四样齐了', '面粉、番茄块、蛋液、葱花都在碟里。把它们一起下锅。', 'ready');
+      this.updateStep(t('prepHint'));
+      this.showToast(t('recipeReady'), t('cookAll'), 'ready');
     } else {
       const remaining = this.ingredients.filter((entry) => !entry.processed).map((entry) => entry.label).join('、');
       this.updateStep(`还差：${remaining}。选好后送水槽或磨粉机。`);
@@ -470,7 +488,6 @@ export class KitchenGame {
   }
 
   allReady() {
-    if (this.journeyMode) return true;
     return this.ingredients.every((item) => item.processed);
   }
 
@@ -502,6 +519,7 @@ export class KitchenGame {
     this.el.dish?.classList.add('is-visible');
     if (this.journeyMode) {
       const done = completeJourney();
+      this.el.dishAgain?.classList.add('is-visible');
       window.dispatchEvent(new CustomEvent('xunwei:journey-update'));
       const totalMs = done?.totalMs || this.journey?.startedAt ? (done?.totalMs || 0) : 0;
       if (this.el.dishTotal) this.el.dishTotal.textContent = formatDuration(totalMs || total * 1000);

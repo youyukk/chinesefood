@@ -95,8 +95,21 @@ for cuisine, dishes in cuisines.items():
         if extra:
             if extra in fish_map: ings.append(ingredient('fish',extra,1,'份'))
             else: ings.append(ingredient('farm',extra,1,'份'))
-        if crop:
-            ings.append(ingredient('field',crop,1,'份'))
+        grain = None
+        rice_tokens = ('饭', '粥', '米粉', '河粉', '河', '米线', '汤圆', '粽', '糯米', '八宝饭', '米')
+        wheat_tokens = ('面', '饺', '包', '烧卖', '馍', '饼', '馄饨', '春卷', '油条')
+        if any(tok in name for tok in rice_tokens):
+            grain = 'rice'
+        elif any(tok in name for tok in wheat_tokens):
+            grain = 'wheat'
+        crop_list = [crop] if crop else []
+        if grain and grain not in crop_list:
+            # 面食/米饭必须有小麦/水稻，不能只靠其他配菜绕过主食。
+            crop_list.append(grain)
+        if crop is None and crop_list:
+            crop = crop_list[0]
+        for crop_id in crop_list:
+            ings.append(ingredient('field',crop_id,1,'份'))
         # pantry seasonings (not required scene)
         pantry = ['ginger','scallion','garlic','soy-sauce','cooking-wine','sugar','vinegar','chili','starch','sesame-oil']
         chosen = pantry[idx%3:idx%3+2]
@@ -117,7 +130,7 @@ for cuisine, dishes in cuisines.items():
         # main/crop metadata for composed names
         mainkey=f"fish:{m}" if m in fish_map else (f"farm:{m}" if m else '')
         mainarg=f"'{mainkey}'" if mainkey else 'null'
-        croparg="[" + ",".join(f"'{c}'" for c in ([crop] if crop else [])) + "]"
+        croparg="[" + ",".join(f"'{c}'" for c in crop_list) + "]"
         # Chinese generic story/steps
         mainlabel = SPECIES_ZH.get(m) or FARM_ZH.get(m) or CROP_ZH.get(crop) or '时蔬'
         croplabel = CROP_ZH.get(crop,'') if crop else ''
