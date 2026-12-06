@@ -173,8 +173,13 @@ function displayScaleFor(species, index) {
 }
 
 export class FishSystem {
-  constructor(scene) {
+  constructor(scene, { quality = {} } = {}) {
     this.scene = scene;
+    this.quality = quality;
+    this.maxRenderedFish = quality.fishCap || Infinity;
+    this.updateInterval = 1 / (quality.fishHz || 60);
+    this.simAccumulator = 0;
+    this.visibilityAccumulator = 0;
     this.group = new THREE.Group();
     this.group.name = 'pond-creatures';
     this.scene.add(this.group);
@@ -456,7 +461,7 @@ export class FishSystem {
     let bestDistance = Infinity;
     const point = new THREE.Vector3();
     for (const fish of this.fish) {
-      if (fish.caught || fish.catching) continue;
+      if (fish.caught || fish.catching || !fish.root.visible) continue;
       if (!includeNonTarget && !this.isNeeded(fish)) continue;
       const sx = fish.root.position.x;
       const sz = fish.root.position.z;
@@ -508,7 +513,7 @@ export class FishSystem {
     const camDir = new THREE.Vector3();
     const projected = new THREE.Vector3();
     for (const fish of this.fish) {
-      if (!this.isCatchable(fish)) continue;
+      if (!fish.root.visible || !this.isCatchable(fish)) continue;
       camDir.copy(fish.root.position).sub(camera.position);
       const dist = camDir.length();
       if (dist > range) continue;
@@ -537,7 +542,7 @@ export class FishSystem {
     let best = null;
     let bestDistance = Infinity;
     for (const fish of this.fish) {
-      if (!this.isCatchable(fish) || !this.isNeeded(fish)) continue;
+      if (!fish.root.visible || !this.isCatchable(fish) || !this.isNeeded(fish)) continue;
       const dist = camera.position.distanceTo(fish.root.position);
       if (dist < bestDistance) {
         bestDistance = dist;
@@ -551,7 +556,7 @@ export class FishSystem {
     if (!this.markersEnabled) return [];
     const grouped = new Map();
     for (const fish of this.fish) {
-      if (!this.isCatchable(fish) || !this.isNeeded(fish)) continue;
+      if (!fish.root.visible || !this.isCatchable(fish) || !this.isNeeded(fish)) continue;
       if (!grouped.has(fish.species.id)) grouped.set(fish.species.id, []);
       grouped.get(fish.species.id).push(fish);
     }
@@ -595,8 +600,42 @@ export class FishSystem {
     }
   }
 
+  updateVisibility(camera) {
+    if (!camera || !Number.isFinite(this.maxRenderedFish)) return;
+    if (!this.visibilityCandidates) {
+      this.visibilityCandidates = this.fish.map((fish) => ({ fish, distance: 0, needed: false }));
+    }
+    const candidates = this.visibilityCandidates;
+    for (let i = 0; i < candidates.length; i += 1) {
+      const candidate = candidates[i];
+      const fish = candidate.fish;
+      candidate.distance = fish.caught ? Infinity : camera.position.distanceToSquared(fish.root.position);
+      candidate.needed = !fish.caught && this.isNeeded(fish);
+    }
+    candidates.sort((a, b) => a.distance - b.distance);
+    let shown = 0;
+    for (const candidate of candidates) {
+      if (candidate.fish.caught) {
+        candidate.fish.root.visible = false;
+        continue;
+      }
+      const visible = candidate.needed || candidate.fish.catching || shown < this.maxRenderedFish;
+      if (visible) shown += 1;
+      candidate.fish.root.visible = visible;
+    }
+  }
+
   update(dt, time, camera) {
-    this.elapsed += dt;
+    this.simAccumulator += dt;
+    this.visibilityAccumulator += dt;
+    if (this.visibilityAccumulator >= 0.2) {
+      this.visibilityAccumulator = 0;
+      this.updateVisibility(camera);
+    }
+    if (this.simAccumulator < this.updateInterval) return;
+    const step = Math.min(0.1, this.simAccumulator);
+    this.simAccumulator = 0;
+    this.elapsed += step;
     const t = this.elapsed;
 
     for (const fish of this.fish) {
@@ -604,7 +643,7 @@ export class FishSystem {
       if (fish.mixer) fish.mixer.update(dt);
 
       if (fish.catching) {
-        fish.catchAge += dt;
+        fish.catchAge += step;
         const progress = clamp(fish.catchAge / 0.72, 0, 1);
         const arc = Math.sin(progress * Math.PI) * 2.25;
         fish.root.position.y = fish.catchStartY + arc + progress * 1.1;
@@ -657,7 +696,7 @@ export class FishSystem {
       const dz = z - fish.lastZ;
       if (Math.hypot(dx, dz) > 0.00005) {
         const targetHeading = Math.atan2(-dz, dx);
-        fish.heading = dampAngle(fish.heading, targetHeading, motion === 'crawl' ? 2.8 : 5.5, dt);
+        fish.heading = dampAngle(fish.heading, targetHeading, motion === 'crawl' ? 2.8 : 5.5, step);
       }
       fish.lastX = x;
       fish.lastZ = z;

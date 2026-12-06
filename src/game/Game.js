@@ -900,6 +900,9 @@ export class Game {
       this.frameId = requestAnimationFrame(this.loop);
       if (!this.world) return;
       const now = performance.now();
+      // Intel 集显/移动端主动把渲染节流到 30fps，避免长时间满载发热。
+      const frameInterval = this.world.quality?.low ? 1000 / 30 : 0;
+      if (frameInterval && now - this.lastFrame < frameInterval) return;
       const dt = clamp((now - this.lastFrame) / 1000, 0, 0.05);
       this.lastFrame = now;
       this.time += dt;

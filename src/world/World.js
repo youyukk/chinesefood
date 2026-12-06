@@ -9,11 +9,14 @@ import { FishingNet } from '../game/FishingNet.js';
 import { LAYOUT } from './layout.js';
 import { SUN_DIRECTION } from './sun.js';
 import { groundHeightAt, walkSurfaceHeightAt } from './terrainMath.js';
+import { detectQuality } from './quality.js';
+import { setCreatureQuality } from './creaturesV2.js';
 
 export class World {
   constructor(canvas, { mobile = false } = {}) {
     this.canvas = canvas;
     this.mobile = mobile;
+    this.quality = detectQuality({ mobile });
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(new THREE.Color('#c4dcd3'), 0.0038);
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.07, 380);
@@ -21,7 +24,7 @@ export class World {
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: this.quality.antialias,
       alpha: false,
       powerPreference: 'high-performance',
       stencil: false,
@@ -29,9 +32,9 @@ export class World {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.99;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    const ratio = Math.min(window.devicePixelRatio || 1, mobile ? 1.7 : 2);
+    this.renderer.shadowMap.enabled = this.quality.shadows > 0;
+    this.renderer.shadowMap.type = this.quality.low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    const ratio = Math.min(window.devicePixelRatio || 1, this.quality.dprCap);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
 
@@ -52,13 +55,14 @@ export class World {
 
     this.ambient = createAmbient(this.scene);
 
-    this.fish = new FishSystem(this.scene);
+    setCreatureQuality(this.quality);
+    this.fish = new FishSystem(this.scene, { quality: this.quality });
     this.fishingNet = new FishingNet(this.camera, { mobile });
 
     this.sunDirection = SUN_DIRECTION.clone();
     this.sun = new THREE.DirectionalLight('#fff1d0', 3.15);
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+    this.sun.castShadow = this.quality.shadows > 0;
+    this.sun.shadow.mapSize.set(this.quality.shadows || 512, this.quality.shadows || 512);
     this.sun.shadow.camera.left = -28;
     this.sun.shadow.camera.right = 28;
     this.sun.shadow.camera.top = 28;

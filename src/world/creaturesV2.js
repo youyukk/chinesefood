@@ -14,6 +14,14 @@ import { PI2, makeCanvasTexture } from '../utils.js';
 const geometryCache = new Map();
 const materialCache = new Map();
 const textureCache = new Map();
+let creatureQuality = { textureSize: 512, lowDetail: false };
+
+export function setCreatureQuality(quality = {}) {
+  creatureQuality = {
+    textureSize: quality.textureSize || 512,
+    lowDetail: Boolean(quality.lowDetail),
+  };
+}
 
 const FISH_UV = {
   body: { u0: 0.018, u1: 0.758, v0: 0.03, v1: 0.97 },
@@ -295,8 +303,8 @@ function fishTexture(species) {
   const belly = color(species.belly);
   const accent = color(species.patternColor || species.back);
   const finBase = color(species.fin);
-  const W = 512;
-  const H = 256;
+  const W = creatureQuality.textureSize;
+  const H = Math.round(creatureQuality.textureSize / 2);
   const texture = makeCanvasTexture(W, H, (ctx) => {
     ctx.clearRect(0, 0, W, H);
     const bx = FISH_UV.body.u0 * W;
@@ -503,7 +511,7 @@ function fishTexture(species) {
     ctx.arc(centerX, centerY, eh * 0.34, 0, PI2);
     ctx.stroke();
   }, {
-    anisotropy: 4,
+    anisotropy: creatureQuality.lowDetail ? 1 : 4,
     wrapS: THREE.ClampToEdgeWrapping,
     wrapT: THREE.ClampToEdgeWrapping,
   });
@@ -531,8 +539,8 @@ function fishBody(species, form) {
   const L = species.length;
   const H = L * form.height;
   const W = L * form.width;
-  const rings = 28;
-  const segments = 24;
+  const rings = creatureQuality.lowDetail ? 18 : 28;
+  const segments = creatureQuality.lowDetail ? 16 : 24;
   const positions = [];
   const uvs = [];
   const indices = [];
