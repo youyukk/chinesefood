@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PI2, makeCanvasTexture } from '../utils.js';
 
 /**
- * 109 种水产的第二代程序化模型。
+ * 209 种水产的第二代程序化模型。
  *
  * 目标不是做照片级资产，而是用真实物种的体形、鳍位、壳形和配色，
  * 在移动端可承受的 draw call 内把它们做出“可辨认的写实感”。

@@ -273,27 +273,142 @@ const JELLYFISH = [
   jellyfish({ id: 'bd-spotted-jellyfish', name: '黄斑海蜇', latin: 'Rhopilema hispidum', length: 0.3, form: 'jelly', palette: 'jelly', pattern: 'translucent', habitat: '塘水上层' }),
 ];
 
+
+/* ------------------------- 第二批：再扩 100 种 ------------------------- */
+// 这一批全部作为额外渔获，不改变任何菜谱的必需主料。
+// 前 74 种各有 2 个个体，后 26 种各 1 个，总计新增 174 个个体。
+
+let moreIndex = 0;
+const moreSchool = () => (moreIndex++ < 74 ? 2 : 1);
+const morePalette = ['silverBlue', 'silverOlive', 'golden', 'red', 'trout', 'olive', 'brown', 'sandy', 'grouper', 'catfish'];
+const morePattern = ['plain', 'spots', 'mottle', 'scales', 'bars'];
+
+const MORE_FISH_NAMES = [
+  '红鳍笛鲷', '星斑', '东星斑', '老鼠斑', '苏眉鱼', '鹦嘴鱼', '蝴蝶鱼', '关刀鱼', '蓝子鱼', '金鼓鱼',
+  '弹涂鱼', '虾虎鱼', '鳚鱼', '狮子鱼', '箱鲀', '刺鲀', '翻车鱼', '剑鱼', '旗鱼', '鬼头刀',
+  '鲯鳅', '飞鱼', '针鱼', '颌针鱼', '海龙', '海马', '油追鱼', '青衣鱼', '红衣鱼', '石头鱼',
+  '老虎斑', '芝麻斑', '青斑', '油斑', '杉斑', '花尾龙趸', '金目鲈', '盲曹鱼', '笋壳鱼', '沙塘鳢',
+  '红尾鲶', '鸭嘴鱼', '珍珠龙胆', '蓝魔鬼鱼', '小丑鱼', '天狗鲷', '雀鲷', '六线鱼', '蓝圆鲹', '黄鸡鱼', '黑毛鱼',
+];
+const MORE_SHELL_NAMES = [
+  '北极贝', '象拔蚌', '西施舌', '贵妃蚌', '海瓜子', '黄蚬', '白蚬', '沙白', '刀蚬', '带子',
+  '日月贝', '圆贝', '蝴蝶贝', '虎斑贝', '宝螺', '骨螺', '玉螺', '织纹螺', '荔枝螺', '鼻管螺',
+];
+const MORE_CRUSTACEAN_NAMES = [
+  '斑节虾', '竹节虾', '甜虾', '牡丹虾', '阿根廷红虾', '北极甜虾', '龙虾仔', '青龙虾', '花龙虾', '锦绣龙虾',
+  '招潮蟹', '椰子蟹', '溪蟹', '石蟹', '珊瑚蟹',
+];
+const MORE_CEPHALOPOD_NAMES = ['蓝环章鱼', '长蛸', '短蛸', '鱿鱼仔', '柔鱼', '枪乌贼'];
+const MORE_ECHINODERM_NAMES = ['蛇尾', '海苹果', '海地瓜', '马粪海胆'];
+const MORE_JELLY_NAMES = ['海月水母', '霞水母', '僧帽水母'];
+const MORE_WORM_NAMES = ['沙虫'];
+
+const MORE_FISH = MORE_FISH_NAMES.map((name, i) => fish({
+  id: `bd2-fish-${i}`,
+  name,
+  latin: 'Marine species',
+  length: 0.28 + (i % 7) * 0.09,
+  form: ['fusiform', 'deep', 'long', 'ribbon', 'flatfish', 'grouper'][i % 6],
+  palette: morePalette[i % morePalette.length],
+  pattern: morePattern[i % morePattern.length],
+  tail: i % 5 === 0 ? 'round' : 'forked',
+  school: moreSchool(),
+  habitat: i % 3 === 0 ? '礁石缝隙' : '扩展浅水',
+}));
+const MORE_SHELLS = MORE_SHELL_NAMES.map((name, i) => shell({
+  id: `bd2-shell-${i}`,
+  name,
+  latin: 'Marine species',
+  length: 0.05 + (i % 5) * 0.035,
+  form: ['clam', 'conch', 'whelk', 'spiral', 'spiralTall', 'slug'][i % 6],
+  palette: ['shellBrown', 'shellCream', 'shellGreen', 'shellBlack'][i % 4],
+  pattern: i % 2 ? 'growth' : 'spots',
+  school: moreSchool(),
+  habitat: '扩展贝床',
+}));
+const MORE_CRUSTACEANS = MORE_CRUSTACEAN_NAMES.map((name, i) => crustacean({
+  id: `bd2-crustacean-${i}`,
+  name,
+  latin: 'Marine species',
+  length: 0.14 + (i % 6) * 0.06,
+  form: ['prawn', 'shrimp', 'crabBroad', 'crabSwim', 'crabLongLeg', 'crabRound', 'crabFlat', 'lobster'][i % 8],
+  palette: ['shrimp', 'crabRed', 'crabBlue', 'crabBrown', 'prawnBlue'][i % 5],
+  pattern: i % 2 ? 'mottle' : 'bands',
+  school: moreSchool(),
+  habitat: '扩展石缝',
+}));
+const MORE_CEPHALOPODS = MORE_CEPHALOPOD_NAMES.map((name, i) => cephalopod({
+  id: `bd2-cephalopod-${i}`,
+  name,
+  latin: 'Marine species',
+  length: 0.18 + i * 0.035,
+  form: ['squid', 'cuttlefish', 'octopus'][i % 3],
+  palette: ['cuttle', 'octopus'][i % 2],
+  pattern: 'spots',
+  school: moreSchool(),
+  habitat: '扩展清水暗影',
+}));
+const MORE_ECHINODERMS = MORE_ECHINODERM_NAMES.map((name, i) => echinoderm({
+  id: `bd2-echinoderm-${i}`,
+  name,
+  latin: 'Marine species',
+  length: 0.09 + i * 0.035,
+  form: ['starfish', 'seaCucumber', 'urchin', 'starfish'][i % 4],
+  palette: ['starfish', 'cucumber', 'urchin'][i % 3],
+  pattern: 'mottle',
+  school: moreSchool(),
+  habitat: '扩展沙底石砾',
+}));
+const MORE_JELLYFISH = MORE_JELLY_NAMES.map((name, i) => jellyfish({
+  id: `bd2-jellyfish-${i}`,
+  name,
+  latin: 'Marine species',
+  length: 0.24 + i * 0.12,
+  form: i === 1 ? 'jellyLarge' : 'jelly',
+  palette: 'jelly',
+  school: moreSchool(),
+  habitat: '扩展水面上层',
+}));
+const MORE_WORMS = MORE_WORM_NAMES.map((name, i) => worm({
+  id: `bd2-worm-${i}`,
+  name,
+  latin: 'Marine species',
+  length: 0.18,
+  form: i === 0 ? 'worm' : 'sipunculid',
+  palette: 'worm',
+  pattern: 'segments',
+  school: moreSchool(),
+  habitat: '扩展潮间沙泥',
+}));
+
 export const BIODIVERSE_SPECIES = [
   ...FISH,
+  ...MORE_FISH,
   ...BIVALVES,
   ...GASTROPODS,
+  ...MORE_SHELLS,
   ...CRUSTACEANS,
+  ...MORE_CRUSTACEANS,
   ...CEPHALOPODS,
+  ...MORE_CEPHALOPODS,
   ...ECHINODERMS,
+  ...MORE_ECHINODERMS,
   ...WORMS,
+  ...MORE_WORMS,
   ...JELLYFISH,
+  ...MORE_JELLYFISH,
 ];
 
-if (BIODIVERSE_SPECIES.length !== 100) {
-  throw new Error(`扩展海鲜应为 100 种，当前 ${BIODIVERSE_SPECIES.length} 种`);
+if (BIODIVERSE_SPECIES.length !== 200) {
+  throw new Error(`扩展海鲜应为 200 种，当前 ${BIODIVERSE_SPECIES.length} 种`);
 }
 
 export const BIODIVERSE_COUNTS = {
-  fish: FISH.length,
-  shell: BIVALVES.length + GASTROPODS.length,
-  crustacean: CRUSTACEANS.length,
-  cephalopod: CEPHALOPODS.length,
-  echinoderm: ECHINODERMS.length,
-  worm: WORMS.length,
-  jellyfish: JELLYFISH.length,
+  fish: FISH.length + MORE_FISH.length,
+  shell: BIVALVES.length + GASTROPODS.length + MORE_SHELLS.length,
+  crustacean: CRUSTACEANS.length + MORE_CRUSTACEANS.length,
+  cephalopod: CEPHALOPODS.length + MORE_CEPHALOPODS.length,
+  echinoderm: ECHINODERMS.length + MORE_ECHINODERMS.length,
+  worm: WORMS.length + MORE_WORMS.length,
+  jellyfish: JELLYFISH.length + MORE_JELLYFISH.length,
 };

@@ -1950,22 +1950,22 @@ a:focus-visible {
 .fish-tooltip {
   position: fixed;
   z-index: 19;
-  min-width: 138px;
-  padding: 9px 12px;
-  color: var(--paper);
+  padding: 0;
+  color: #f4e4c0;
   font-family: var(--serif);
-  font-size: 12px;
-  line-height: 1.45;
-  border: 1px solid rgba(226, 195, 131, 0.3);
-  background: rgba(8, 24, 20, 0.9);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 3px rgba(3, 12, 9, 0.95),
+    0 0 18px rgba(3, 12, 9, 0.55);
   opacity: 0;
   visibility: hidden;
-  transform: translate(12px, -50%);
+  transform: translate(14px, -50%);
   pointer-events: none;
-  -webkit-backdrop-filter: blur(9px);
-  backdrop-filter: blur(9px);
-  transition: opacity 0.18s, visibility 0.18s;
+  transition: opacity 0.16s, visibility 0.16s;
 }
 
 .fish-tooltip.is-visible {
@@ -1973,30 +1973,8 @@ a:focus-visible {
   visibility: visible;
 }
 
-.fish-tooltip strong {
-  display: block;
-  color: var(--gold-light);
-  font-size: 14px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-}
-
-.fish-tooltip span {
-  display: block;
-  margin-top: 3px;
-  color: rgba(230, 220, 199, 0.45);
-  font-family: var(--sans);
-  font-size: 9px;
-  letter-spacing: 0.03em;
-}
-
-.fish-tooltip b {
-  color: var(--jade-bright);
-  font-weight: 500;
-}
-
-.fish-tooltip b.is-far {
-  color: rgba(229, 194, 132, 0.74);
+.fish-tooltip.is-flipped {
+  transform: translate(calc(-100% - 14px), -50%);
 }
 
 .control-hint {
@@ -3850,9 +3828,6 @@ a:focus-visible {
   transition-duration: 0.22s;
 }
 
-.fish-tooltip.is-flipped {
-  transform: translate(calc(-100% - 12px), -50%);
-}
 
 
 /* 只在对应端显示对应的操作提示，避免被 .landing-footer p 的 display 规则盖掉 */

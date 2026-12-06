@@ -66,7 +66,7 @@ const SPAWNS = {
 
 const MAX_MARKERS = 28;
 
-// 100 种新增海鲜的分布：黄金角 + 种子随机，尽量铺满整片塘，
+// 200 种扩展海鲜的分布：黄金角 + 种子随机，尽量铺满整片塘，
 // 同时保证每个物种至少有一个个体。school 表示该物种在塘中的群体数量。
 const EXTRA_SPAWNS = (() => {
   const rng = new SeededRandom(0x5ea5eed);

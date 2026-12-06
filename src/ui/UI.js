@@ -367,22 +367,12 @@ export class UI {
       return;
     }
     const species = fish.species;
-    const statusClass = status === 'ready' ? '' : 'is-far';
-    const verdict = status === 'ready'
-      ? '可撒网'
-      : status === 'far'
-        ? '再靠近些'
-        : status === 'extra'
-          ? '额外可入篓'
-          : '可入篓';
-    this.el.fishTooltip.innerHTML = `
-      <strong>${species.name}</strong>
-      <span>${species.category || '水产'} · ${species.habitat} · ${distance.toFixed(1)}m · <b class="${statusClass}">${verdict}</b></span>
-    `;
+    // 只显示海鲜名字，不再用信息窗口遮住水面。
+    this.el.fishTooltip.textContent = species.name;
     const width = window.innerWidth;
-    const tooltipWidth = 170;
+    const tooltipWidth = 86;
     const clampedX = Math.min(width - tooltipWidth - 14, Math.max(8, screenX));
-    const clampedY = Math.min(window.innerHeight - 70, Math.max(58, screenY));
+    const clampedY = Math.min(window.innerHeight - 32, Math.max(24, screenY));
     this.el.fishTooltip.style.left = `${clampedX}px`;
     this.el.fishTooltip.style.top = `${clampedY}px`;
     this.el.fishTooltip.classList.toggle('is-flipped', screenX > width - tooltipWidth - 30);
