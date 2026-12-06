@@ -4462,3 +4462,7 @@ a:focus-visible {
 @media (max-width: 820px) {
   .fish-leave-button { right: 12px; bottom: 96px; padding: 10px 14px; font-size: 10px; }
 }
+
+
+/* 鱼塘与农场一致的 3D 手型鼠标 */
+body.fish-hand-active #game-canvas { cursor: none; }

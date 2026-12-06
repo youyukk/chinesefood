@@ -10,6 +10,7 @@ import { composedDishName } from '../i18n/ingredients.js';
 import { dishImage } from '../data/dishArt.js';
 import { t, sceneLabel, localizeCuisine, locale, LOCALES, setLocale } from '../i18n/index.js';
 import { LAYOUT, isInPond } from '../world/layout.js';
+import { FarmHand } from '../farm/FarmHand.js';
 import { VirtualJoystick } from './VirtualJoystick.js';
 import { clamp } from '../utils.js';
 
@@ -135,10 +136,41 @@ export class Game {
     this.updateCinematic(0);
     this.bindKeys();
     window.addEventListener('resize', () => this.handleResize());
+    this.setupFishHand();
     this.setupDebugHandle();
     this.startLoop();
 
     this.boot();
+  }
+
+  setupFishHand() {
+    this.hand = new FarmHand(this.world.camera, { scale: 0.2 });
+    this.hand.setVisible(false);
+    this.handPointerInside = false;
+    if (this.mobile) return;
+    this.onHandMove = (event) => {
+      if (event.pointerType === 'touch') return;
+      if (this.state !== 'playing' || event.target !== this.canvas) {
+        this.hideFishHand();
+        return;
+      }
+      const rect = this.canvas.getBoundingClientRect();
+      const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      this.handPointerInside = true;
+      this.hand.setVisible(true);
+      this.hand.setScreen(nx, ny);
+      document.body.classList.add('fish-hand-active');
+    };
+    this.onHandLeave = () => this.hideFishHand();
+    window.addEventListener('pointermove', this.onHandMove, { passive: true });
+    document.addEventListener('pointerleave', this.onHandLeave);
+  }
+
+  hideFishHand() {
+    this.handPointerInside = false;
+    this.hand?.setVisible(false);
+    document.body.classList.remove('fish-hand-active');
   }
 
   setupDebugHandle() {
@@ -345,6 +377,7 @@ export class Game {
   }
 
   async startRound(recipe, { fromBoot = false } = {}) {
+    this.hideFishHand();
     if (!recipe || this.transitioning) return;
     const journey = beginJourney(recipe);
     if (!recipe.ingredients.some((i) => i.source === 'pond')) {
@@ -680,6 +713,7 @@ export class Game {
 
   beginCatch(fish) {
     if (this.state !== 'playing' || this.netBusy) return;
+    this.hand?.grab();
     this.netBusy = true;
     this.controls.stop();
     this.controls.setEnabled(false);
@@ -767,6 +801,7 @@ export class Game {
 
   completeRound() {
     if (this.state !== 'playing') return;
+    this.hideFishHand();
     this.ui.hideFishLeave();
     this.state = 'completing';
     this.netBusy = false;
@@ -804,6 +839,7 @@ export class Game {
 
   failRound() {
     if (this.state !== 'playing' || this.requirementsMet) return;
+    this.hideFishHand();
     this.state = 'fail';
     this.roundElapsed = this.roundLimit;
     this.ui.updateTimer(0, this.roundLimit);
@@ -874,6 +910,7 @@ export class Game {
   }
 
   update(dt, time) {
+    this.hand?.update(dt, time);
     const world = this.world;
     if (this.cameraMode === 'cinematic') {
       this.updateCinematic(dt);
