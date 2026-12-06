@@ -754,6 +754,26 @@ function peachTreeGeometry() {
 }
 
 
+function bambooGeometry() {
+  // 借用甘蔗的高秆轮廓，换成青竹色与节纹，作为竹笋的地上部分。
+  return sugarcaneGeometry();
+}
+
+function mushroomGeometry() {
+  const parts = [];
+  for (let s = 0; s < 7; s += 1) {
+    const a = s * 2.399;
+    const r = 0.08 + (s % 3) * 0.09;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    const h = 0.18 + (s % 4) * 0.045;
+    parts.push(stalk('#e8dcc3', h, 0.018, [x, 0, z], [0, a, 0.05], 0.8));
+    parts.push(ellipsoid(s % 2 ? '#8b5f44' : '#a47153', [x, h + 0.055, z], [0.12, 0.07, 0.115], [0, a, 0], 7));
+    parts.push(ellipsoid('#d6b596', [x, h + 0.09, z], [0.055, 0.026, 0.05], [0, a, 0], 5));
+  }
+  return finish(parts, makeMaterial(0.04, 0.84));
+}
+
 const GEOMETRY_BUILDERS = {
   wheat: wheatGeometry,
   rice: riceGeometry,
@@ -793,6 +813,8 @@ const GEOMETRY_BUILDERS = {
   grape: grapeGeometry,
   pear: pearTreeGeometry,
   peach: peachTreeGeometry,
+  bamboo: bambooGeometry,
+  mushroom: mushroomGeometry,
 };
 
 export function buildCropGeometry(cropId) {

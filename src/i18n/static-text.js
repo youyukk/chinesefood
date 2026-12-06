@@ -173,5 +173,7 @@ export const STATIC_TEXT = {
   '所见鱼获皆可撒网': { en: 'Cast at any catch', ja: '獲物に投網', ko: '어획에 그물', ar: 'ارمِ الشبكة على أي صيد' },
   'WASD 漫步': { en: 'WASD walk', ja: 'WASD散策', ko: 'WASD 산책', ar: 'WASD تنزه' },
   '走近、对准、点击': { en: 'Approach, aim, click', ja: '近づき、狙い、クリック', ko: '다가가 겨냥하고 클릭', ar: 'اقترب، صوّب، اضغط' },
+  '正在进入游戏，制作中国美食': { en: 'Entering the game, cooking Chinese food', ja: 'ゲームに入り、中国料理を作ります', ko: '게임에 들어가 중국 요리를 만듭니다', ar: 'ندخل اللعبة لطهي الطعام الصيني' },
+  '正在准备今日菜谱与食材': { en: 'Preparing today\'s recipe and ingredients', ja: '本日のレシピと材料を準備中', ko: '오늘의 레시피와 재료를 준비 중', ar: 'نحضّر وصفة اليوم والمكونات' },
   '语言': { en: 'Language', ja: '言語', ko: '언어', ar: 'اللغة' },
 };

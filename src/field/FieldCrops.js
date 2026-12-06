@@ -42,6 +42,8 @@ const PLANTING = {
   grape: { sx: 2.9, sz: 2.5, wind: 0.28 },
   pear: { sx: 2.9, sz: 2.6, wind: 0.3 },
   peach: { sx: 2.8, sz: 2.5, wind: 0.3 },
+  bamboo: { sx: 1.1, sz: 0.95, wind: 0.5 },
+  mushroom: { sx: 0.78, sz: 0.68, wind: 0.25 },
 };
 
 /**
@@ -87,7 +89,7 @@ export class FieldCrops {
       const count = cols * rows;
       const mesh = new THREE.InstancedMesh(proto.geometry, proto.material, count);
       mesh.name = `crop-${crop.id}`;
-      // 田里作物数量大，主渲染已经足够；不再让 38 种作物全部进入阴影 pass。
+      // 田里作物数量大，主渲染已经足够；不再让 40 种作物全部进入阴影 pass。
       mesh.castShadow = false;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;

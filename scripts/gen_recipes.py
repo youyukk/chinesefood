@@ -17,7 +17,7 @@ assert len(set(names))==200, (len(set(names)), [n for n in names if names.count(
 
 fish = [('bass','鲈鱼'),('crucian','鲫鱼'),('bighead','鳙鱼'),('shrimp','大虾'),('crab','螃蟹'),('squid','鱿鱼'),('scallop','扇贝'),('clam','花蛤'),('mantis','皮皮虾')]
 farm = [('chicken','鸡肉'),('duck','鸭肉'),('goose','鹅肉'),('pigeon','鸽子'),('cow','牛肉'),('sheep','羊肉'),('pig','猪肉'),('frog','牛蛙'),('rabbit','兔肉')]
-crops = [('wheat','小麦'),('rice','水稻'),('corn','玉米'),('sugarcane','甘蔗'),('garlic','蒜'),('ginger','姜'),('scallion','葱'),('soybean','大豆'),('peanut','花生'),('chili','辣椒'),('radish','萝卜'),('cabbage','白菜'),('sweet-potato','红薯'),('potato','土豆'),('sorghum','高粱'),('rapeseed','油菜'),('sesame','芝麻'),('taro','芋头'),('tomato','西红柿'),('apple','苹果'),('pineapple','凤梨'),('cucumber','黄瓜'),('eggplant','茄子'),('pumpkin','南瓜'),('winter-melon','冬瓜'),('loofah','丝瓜'),('bitter-melon','苦瓜'),('green-bean','豆角'),('pea','豌豆'),('carrot','胡萝卜'),('onion','洋葱'),('celery','芹菜'),('lettuce','生菜'),('spinach','菠菜'),('strawberry','草莓'),('grape','葡萄'),('pear','梨'),('peach','桃')]
+crops = [('wheat','小麦'),('rice','水稻'),('corn','玉米'),('sugarcane','甘蔗'),('garlic','蒜'),('ginger','姜'),('scallion','葱'),('soybean','大豆'),('peanut','花生'),('chili','辣椒'),('radish','萝卜'),('cabbage','白菜'),('sweet-potato','红薯'),('potato','土豆'),('sorghum','高粱'),('rapeseed','油菜'),('sesame','芝麻'),('taro','芋头'),('tomato','西红柿'),('apple','苹果'),('pineapple','凤梨'),('cucumber','黄瓜'),('eggplant','茄子'),('pumpkin','南瓜'),('winter-melon','冬瓜'),('loofah','丝瓜'),('bitter-melon','苦瓜'),('green-bean','豆角'),('pea','豌豆'),('carrot','胡萝卜'),('onion','洋葱'),('celery','芹菜'),('lettuce','生菜'),('spinach','菠菜'),('strawberry','草莓'),('grape','葡萄'),('pear','梨'),('peach','桃'),('bamboo','竹笋'),('mushroom','香菇')]
 fish_map=dict(fish); farm_map=dict(farm); crop_map=dict(crops)
 # explicit crop hints by keyword, longest first
 crop_hints = [
@@ -39,11 +39,121 @@ special = {
  '麻辣烫':(None,None), '生腌虾':('shrimp',None), '芝士焗龙虾':('crab',None), '泰式柠檬凤爪':('chicken',None),
 }
 method_map=[('清蒸','清蒸'),('蒸','清蒸'),('红烧','红烧'),('烧','红烧'),('焖','焖'),('炖','炖'),('煲','炖'),('烤','烤'),('炸','炸'),('拌','凉拌'),('卤','卤'),('煎','煎'),('炒','爆炒'),('爆','爆炒'),('煮','煮'),('汤','煮'),('羹','煮'),('面','煮'),('粉','煮'),('粥','煮'),('饭','煲'),('饺','蒸'),('包','蒸'),('烧卖','蒸')]
+# 菜品级食材校正：覆盖纯关键词推断，避免“臭豆腐→萝卜”这类明显错配。
+# (主料, 额外主料, 配菜, 主料显示名可选)
+profiles = {
+ '麻婆豆腐': (None,None,'soybean',None),
+ '回锅肉': ('pig',None,'cabbage',None),
+ '宫保鸡丁': ('chicken',None,'peanut',None),
+ '水煮鱼': ('bass',None,'cabbage',None),
+ '水煮牛肉': ('cow',None,'cabbage',None),
+ '夫妻肺片': ('cow',None,'chili',None),
+ '鱼香肉丝': ('pig',None,'carrot',None),
+ '辣子鸡': ('chicken',None,'chili',None),
+ '口水鸡': ('chicken',None,'chili',None),
+ '蒜泥白肉': ('pig',None,'garlic',None),
+ '酸菜鱼': ('bass',None,'cabbage',None),
+ '毛血旺': ('pig',None,'cabbage',None),
+ '干煸四季豆': (None,None,'green-bean',None),
+ '灯影牛肉': ('cow',None,None,None),
+ '陈皮兔丁': ('rabbit',None,'chili',None),
+ '泡椒凤爪': ('chicken',None,'chili',None),
+ '豆瓣鲫鱼': ('crucian',None,None,None),
+ '麻辣香锅': ('chicken',None,'cabbage',None),
+ '开水白菜': (None,None,'cabbage',None),
+ '甜皮鸭': ('duck',None,None,None),
+ '九转大肠': ('pig',None,None,None),
+ '四喜丸子': ('pig',None,None,None),
+ '奶汤蒲菜': (None,None,'lettuce',None),
+ '芫爆肚丝': ('pig',None,'spinach',None),
+ '油爆双脆': ('pig',None,None,None),
+ '三不粘': ('chicken',None,None,'鸡蛋'),
+ '蜜汁山药': (None,None,'taro',None),
+ '糖醋里脊': ('pig',None,None,None),
+ '蜜汁叉烧': ('pig',None,None,None),
+ '豉汁蒸排骨': ('pig',None,None,None),
+ '艇仔粥': ('shrimp',None,'rice',None),
+ '肠粉': ('shrimp',None,'rice',None),
+ '虾饺': ('shrimp',None,'wheat',None),
+ '烧卖': ('pig',None,'wheat',None),
+ '咕噜肉': ('pig',None,'pineapple',None),
+ '避风塘炒蟹': ('crab',None,None,None),
+ '椒盐濑尿虾': ('mantis',None,None,None),
+ '豆豉鲮鱼油麦菜': ('bass',None,'lettuce',None),
+ '菠萝包': (None,None,'pineapple',None),
+ '杨枝甘露': (None,None,'pineapple',None),
+ '双皮奶': ('cow',None,None,'牛奶'),
+ '煲仔饭': ('pig',None,'rice',None),
+ '叉烧包': ('pig',None,'wheat',None),
+ '清炖狮子头': ('pig',None,'cabbage',None),
+ '大煮干丝': (None,None,'soybean',None),
+ '文思豆腐': (None,None,'soybean',None),
+ '蟹粉狮子头': ('crab','pig',None,None),
+ '蟹粉豆腐': ('crab',None,'soybean',None),
+ '蜜汁火方': ('pig',None,None,None),
+ '三鲜汤': ('shrimp',None,'cabbage',None),
+ '油焖春笋': (None,None,'bamboo',None),
+ '西湖莼菜汤': (None,None,'spinach',None),
+ '宁波汤圆': (None,None,'rice',None),
+ '绍兴醉鸡': ('chicken',None,'ginger',None),
+ '糟烩鞭笋': (None,None,'bamboo',None),
+ '绍兴臭豆腐': (None,None,'soybean',None),
+ '笋干老鸭煲': ('duck',None,'bamboo',None),
+ '笋干烧肉': ('pig',None,'bamboo',None),
+ '梅干菜扣肉': ('pig',None,'cabbage',None),
+ '东坡肘子': ('pig',None,None,None),
+ '鱼头豆腐': ('bass',None,'soybean',None),
+ '八宝红鲟饭': ('crab',None,'rice',None),
+ '白斩河田鸡': ('chicken',None,None,None),
+ '白灼章鱼': ('squid',None,None,None),
+ '碧螺虾仁': ('shrimp',None,None,None),
+ '白炒龙虾': ('crab',None,None,None),
+ '海蛎煎': ('clam',None,None,None),
+ '太平燕': ('pig',None,'wheat',None),
+ '芋泥': (None,None,'taro',None),
+ '荔枝虾球': ('shrimp',None,None,None),
+ '剁椒鱼头': ('bass',None,'chili',None),
+ '外婆菜炒蛋': ('chicken',None,'cabbage','鸡蛋'),
+ '腊味合蒸': ('pig',None,None,None),
+ '农家小炒肉': ('pig',None,'chili',None),
+ '血鸭': ('duck',None,None,None),
+ '酸辣鸡杂': ('chicken',None,'chili',None),
+ '干锅茶树菇': (None,None,'mushroom',None),
+ '香辣虾': ('shrimp',None,'chili',None),
+ '臭豆腐': (None,None,'soybean',None),
+ '糖油粑粑': (None,None,'rice',None),
+ '擂辣椒皮蛋': ('chicken',None,'chili','鸡蛋'),
+ '湘西外婆菜': (None,None,'cabbage',None),
+ '麻辣子鸡': ('chicken',None,'chili',None),
+ '板栗烧鸡': ('chicken',None,'taro',None),
+ '毛豆腐': (None,None,'soybean',None),
+ '徽州一品锅': ('pig',None,'cabbage',None),
+ '问政山笋': (None,None,'bamboo',None),
+ '火腿炖甲鱼': ('bass','pig',None,None),
+ '徽州刀板香': ('pig',None,None,None),
+ '李鸿章大杂烩': ('pig',None,'cabbage',None),
+ '中和汤': ('bass',None,'cabbage',None),
+ '清蒸石鸡': ('frog',None,None,None),
+ '徽州圆子': ('pig',None,'rice',None),
+ '红烧划水': ('bass',None,None,None),
+ '腊肉炒蕨菜': ('pig',None,'spinach',None),
+ '徽州包袱饺': ('pig',None,'wheat',None),
+ '火腿烧冬笋': ('pig',None,'bamboo',None),
+ '螺蛳粉': ('clam',None,'rice',None),
+ '麻辣烫': (None,None,'cabbage',None),
+ '椰子鸡': ('chicken',None,None,None),
+ '鸡汤汆海蚌': ('clam','chicken',None,None),
+ '小炒黄牛肉': ('cow',None,'chili',None),
+ '芝士焗龙虾': ('crab',None,None,None),
+}
 default_crop={'川菜':'chili','鲁菜':'scallion','粤菜':'lettuce','苏菜':'cabbage','浙菜':'radish','闽菜':'pea','湘菜':'chili','徽菜':'potato','网红菜':'chili'}
 def infer(name, cuisine, idx):
+    if name in profiles:
+        p = profiles[name]
+        return p[0], p[1], p[2], (p[3] if len(p) > 3 else None)
     if name in special:
         m, extra = special[name]
-        return m, extra, None
+        return m, extra, None, None
     # prefer explicit name keywords, but avoid 鱼香 false fish
     candidates=[]
     for k,pid in protein_hints:
@@ -59,7 +169,7 @@ def infer(name, cuisine, idx):
     for k,cid in crop_hints:
         if k in name:
             crop=cid; break
-    return m, extra, crop
+    return m, None, crop, None
 SPECIES_ZH=dict(fish); FARM_ZH=dict(farm); CROP_ZH=dict(crops)
 PANTRY_ZH={'ginger':'姜','scallion':'葱','garlic':'蒜','soy-sauce':'酱油','cooking-wine':'料酒','sugar':'糖','vinegar':'醋','chili':'辣椒','starch':'生粉','sesame-oil':'香油'}
 def ingredient(src,id,amount=1,unit='份'):
@@ -78,25 +188,29 @@ idx=0
 for cuisine, dishes in cuisines.items():
     for local_i, name in enumerate(dishes):
         idx+=1
-        m, extra, crop = infer(name,cuisine,idx)
-        # default crop if no crop and no protein (vegetable) or if 40% based on index
-        if crop is None and m is None and extra is None:
-            crop=default_crop.get(cuisine,'cabbage')
-        if crop is None and m is not None and idx % 3 == 0:
-            crop=default_crop.get(cuisine,'scallion')
+        m, extra, crop, protein_label = infer(name,cuisine,idx)
         method='爆炒'
         for k,meth in method_map:
             if k in name:
                 method=meth; break
         ings=[]
+        main_key = None
         if m:
-            if m in fish_map: ings.append(ingredient('fish',m,1,'尾' if m in ('bass','crucian','bighead') else '份'))
-            else: ings.append(ingredient('farm',m,1,'份'))
+            if protein_label and m in farm_map:
+                custom_key = 'farm:milk' if protein_label == '牛奶' else 'farm:egg'
+                main_key = custom_key
+                ings.append(f"{{ key: '{custom_key}', name: '{protein_label}', source: 'farm', animal: '{m}' }}")
+            elif m in fish_map:
+                main_key = f'fish:{m}'
+                ings.append(ingredient('fish',m,1,'尾' if m in ('bass','crucian','bighead') else '份'))
+            else:
+                main_key = f'farm:{m}'
+                ings.append(ingredient('farm',m,1,'份'))
         if extra:
             if extra in fish_map: ings.append(ingredient('fish',extra,1,'份'))
             else: ings.append(ingredient('farm',extra,1,'份'))
         grain = None
-        rice_tokens = ('饭', '粥', '米粉', '河粉', '河', '米线', '汤圆', '粽', '糯米', '八宝饭', '米')
+        rice_tokens = ('饭', '粥', '米粉', '河粉', '牛河', '炒河', '米线', '汤圆', '粽', '糯米', '八宝饭', '米')
         wheat_tokens = ('面', '饺', '包', '烧卖', '馍', '饼', '馄饨', '春卷', '油条')
         if any(tok in name for tok in rice_tokens):
             grain = 'rice'
@@ -127,12 +241,13 @@ for cuisine, dishes in cuisines.items():
             elif "source: 'farm'" in ing and 'farm' not in scenes: scenes.append('farm')
             elif "source: 'field'" in ing and 'field' not in scenes: scenes.append('field')
         scenes.append('kitchen')
+        if not any(sc in scenes for sc in ('fish','farm','field')):
+            raise SystemExit(f'No collection scene for {name}')
         # main/crop metadata for composed names
-        mainkey=f"fish:{m}" if m in fish_map else (f"farm:{m}" if m else '')
-        mainarg=f"'{mainkey}'" if mainkey else 'null'
+        mainarg=f"'{main_key}'" if main_key else 'null'
         croparg="[" + ",".join(f"'{c}'" for c in crop_list) + "]"
         # Chinese generic story/steps
-        mainlabel = SPECIES_ZH.get(m) or FARM_ZH.get(m) or CROP_ZH.get(crop) or '时蔬'
+        mainlabel = protein_label or SPECIES_ZH.get(m) or FARM_ZH.get(m) or CROP_ZH.get(crop) or '时蔬'
         croplabel = CROP_ZH.get(crop,'') if crop else ''
         story=f"{name}，取{cuisine}的{method}法。先把{mainlabel}{('与'+croplabel) if croplabel and croplabel!=mainlabel else ''}备好，再让火候把味道收进一盘。"
         steps=[f"将{mainlabel}{('和'+croplabel) if croplabel and croplabel!=mainlabel else ''}治净、切配，调料备好。", f"热锅下油，按{method}的火候把主料烹至断生。", "调味收汁，起锅装盘，趁热上桌。"]

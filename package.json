@@ -1,13 +1,14 @@
 {
   "name": "xunwei-shantang",
   "private": true,
-  "version": "0.11.4",
+  "version": "0.11.5",
   "type": "module",
   "description": "寻味山河 · 鱼塘篇 — 第一人称中式食材采集网页游戏 Demo",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "audit:recipes": "node scripts/audit_recipes.mjs"
   },
   "dependencies": {
     "three": "0.169.0"

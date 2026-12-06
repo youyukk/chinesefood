@@ -248,11 +248,11 @@ export class Game {
   }
 
   async boot() {
-    this.ui.setLoadingProgress(92, '正在唤醒鱼群');
+    this.ui.setLoadingProgress(92, t('loadingGame'));
     this.state = 'landing';
     await wait(360);
     // 本地打包的 paprika3d 精选鱼类资产；失败时退回程序化模型。
-    this.ui.setLoadingProgress(95, '正在放入精选鲜鱼');
+    this.ui.setLoadingProgress(95, t('loadingGame'));
     await this.world.fish.loadExternalFishAssets();
     this.ui.setLoadingProgress(98);
     await this.ui.finishLoading(!this.autoStart);

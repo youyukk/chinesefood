@@ -57,6 +57,8 @@ const CROP_DEFS = [
   { id: 'grape', label: '葡萄', epithet: '紫露', group: '果树', order: 36, plot: [3, 4], color: '#6d4b78', description: '棚架下垂下一串紫露，鲜食或酿酒。' },
   { id: 'pear', label: '梨', epithet: '清润', group: '果树', order: 37, plot: [4, 4], color: '#c8c47b', description: '皮薄汁多，清润甘甜，也能炖梨汤。' },
   { id: 'peach', label: '桃', epithet: '粉腮', group: '果树', order: 38, plot: [5, 4], color: '#cb7d78', description: '初夏的粉腮，鲜食、做酱、酿桃酒。' },
+  { id: 'bamboo', label: '竹笋', epithet: '青节', group: '蔬果', order: 39, plot: [1, 1], color: '#6e8d4f', description: '春雨后冒出地面的嫩笋，剥壳切片，清炒或炖汤。' },
+  { id: 'mushroom', label: '香菇', epithet: '菌香', group: '菌菇', order: 40, plot: [7, 4], color: '#8b6a4d', description: '林下木桩上长出的香菇，伞盖厚实，晒干后香气更浓。' },
 ];
 
 export const FIELD_CROPS = CROP_DEFS

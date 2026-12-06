@@ -22,6 +22,7 @@ const FARM = {
   frog: { zh: '牛蛙', en: 'bullfrog', ja: '牛蛙', ko: '황소개구리', ar: 'ضفدع الثور' },
   rabbit: { zh: '兔肉', en: 'rabbit', ja: 'ウサギ肉', ko: '토끼고기', ar: 'أرنب' },
   egg: { zh: '鸡蛋', en: 'egg', ja: '卵', ko: '달걀', ar: 'بيض' },
+  milk: { zh: '牛奶', en: 'milk', ja: '牛乳', ko: '우유', ar: 'حليب' },
 };
 const CROPS = {
   wheat: { zh: '小麦', en: 'wheat', ja: '小麦', ko: '밀', ar: 'قمح' },
@@ -62,6 +63,8 @@ const CROPS = {
   grape: { zh: '葡萄', en: 'grape', ja: 'ブドウ', ko: '포도', ar: 'عنب' },
   pear: { zh: '梨', en: 'pear', ja: '梨', ko: '배', ar: 'كمثرى' },
   peach: { zh: '桃', en: 'peach', ja: '桃', ko: '복숭아', ar: 'خوخ' },
+  bamboo: { zh: '竹笋', en: 'bamboo shoots', ja: 'タケノコ', ko: '죽순', ar: 'براعم الخيزران' },
+  mushroom: { zh: '香菇', en: 'shiitake mushroom', ja: 'シイタケ', ko: '표고버섯', ar: 'فطر شيتاكي' },
 };
 const PANTRY = {
   ginger: { zh: '姜', en: 'ginger', ja: 'ショウガ', ko: '생강', ar: 'زنجبيل' },

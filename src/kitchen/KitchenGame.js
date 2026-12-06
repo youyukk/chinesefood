@@ -134,15 +134,15 @@ export class KitchenGame {
     this.ingredients = nonPantry.map((ingredient, index) => {
       const id = ingredient.species || ingredient.animal || ingredient.crop || `journey-${index}`;
       const label = ingredientLabel(ingredient) || ingredient.name;
-      const grain = id === 'wheat' || id === 'rice';
+      const grain = id === 'wheat' || id === 'rice' || id === 'soybean';
       return {
         id,
         label,
         short: label.slice(0, 1),
         group: ingredient.source,
-        color: grain ? (id === 'rice' ? '#e9dfc1' : '#d9bb6d') : '#b8864e',
+        color: grain ? (id === 'rice' ? '#e9dfc1' : id === 'soybean' ? '#e6dcc1' : '#d9bb6d') : '#b8864e',
         station: grain ? 'mill' : 'sink',
-        processedLabel: grain ? (id === 'rice' ? t('cookedRice') : t('flour')) : `${label} · ${t('washCut')}`,
+        processedLabel: grain ? (id === 'rice' ? t('cookedRice') : id === 'soybean' ? t('tofu') : t('flour')) : `${label} · ${t('washCut')}`,
         rawHint: grain ? t('grainHint') : t('washHint'),
         selectedHint: grain ? t('sendMill') : t('sendSink'),
         description: '',

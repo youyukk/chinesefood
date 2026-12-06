@@ -8,7 +8,7 @@ import { createFieldBuildings } from './FieldBuildings.js';
 import { FieldCrops } from './FieldCrops.js';
 
 /**
- * 田畴篇：南岸入口、灌溉渠和中央木桥，桥后是 5×8 的四十块田垄，其中三十八块种着谷物、蔬菜与果树。
+ * 田畴篇：南岸入口、灌溉渠和中央木桥，桥后是 5×8 的四十块田垄，其中四十块种着谷物、蔬菜与果树。
  * 没有山。防风林、远处树线和田块色带一起收住地平线。
  */
 export class FieldWorld {
