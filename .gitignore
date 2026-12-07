@@ -7,3 +7,6 @@ dist
 
 # local browser test scripts
 /tools/
+
+# deploy tarballs
+release/
