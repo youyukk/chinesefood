@@ -172,6 +172,8 @@ const SEASONINGS = {
   '蒸鱼豉油': { en: 'steamed-fish soy sauce', ja: '蒸し魚醤油', ko: '찜 생선 간장', ar: 'صلصة صويا للسمك' },
   '料酒': { en: 'cooking wine', ja: '料理酒', ko: '요리주', ar: 'نبيذ الطهي' },
   '白糖': { en: 'sugar', ja: '砂糖', ko: '설탕', ar: 'سكر' },
+  '香醋': { en: 'aged vinegar', ja: '香酢', ko: '향초', ar: 'خل عتيق' },
+  '辣椒': { en: 'chili', ja: '唐辛子', ko: '고추', ar: 'فلفل حار' },
   '豆瓣酱': { en: 'broad-bean paste', ja: '豆板醤', ko: '두반장', ar: 'معجون الفول' },
   '蚝油': { en: 'oyster sauce', ja: 'オイスターソース', ko: '굴소스', ar: 'صلصة المحار' },
 };

@@ -33,6 +33,7 @@
             </div>
           </div>
           <div class="kitchen-tools">
+            <span class="player-wallet player-wallet--kitchen"><i>金</i><b data-player-coins>0</b><em>·</em><b data-player-dishes>0</b><em>道</em></span>
             <button id="kitchenSound" class="sound-orb" type="button" aria-label="开启灶房环境声" aria-pressed="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7"/><path class="wave" d="M18.8 6a8.5 8.5 0 0 1 0 12"/></svg>
             </button>
@@ -90,6 +91,21 @@
           <small id="kitchenProcessTime">2.4s</small>
         </div>
       </div>
+
+      <section id="kitchenSeasoning" class="kitchen-seasoning" aria-label="调味下锅" aria-hidden="true">
+        <div class="kitchen-seasoning__scrim" data-seasoning-close></div>
+        <article class="kitchen-seasoning__card" role="dialog" aria-modal="true">
+          <p id="kitchenSeasoningEyebrow" class="kitchen-eyebrow">调味 · 最后一步</p>
+          <div id="kitchenSeasoningStars" class="kitchen-seasoning__stars"></div>
+          <h2>调味下锅</h2>
+          <p class="kitchen-seasoning__hint">按自己的手感加入调料。顾客会按标准配方评分；偏离越大，得分和金币越少。</p>
+          <div id="kitchenSeasoningRows" class="kitchen-seasoning__rows"></div>
+          <div class="kitchen-seasoning__actions">
+            <button id="kitchenSeasoningBack" class="text-button" type="button">再看看</button>
+            <button id="kitchenSeasoningConfirm" class="brush-button" type="button"><span class="brush-button__ink"></span><span class="brush-button__text">确认下锅</span><span class="brush-button__arrow">→</span></button>
+          </div>
+        </article>
+      </section>
 
       <section id="kitchenIntro" class="kitchen-intro" aria-label="进入灶房">
         <div class="kitchen-intro__veil"></div>
@@ -182,6 +198,7 @@
             </svg>
           </div>
           <h2>番茄鸡蛋手擀面</h2>
+          <div id="kitchenDishScore" class="kitchen-dish__score" hidden></div>
           <p class="kitchen-dish__lead">麦香做底，番茄酸鲜，蛋花柔软，最后一把葱花把整碗面提亮。</p>
           <div class="kitchen-dish__time"><span>整道菜用时</span><b id="kitchenDishTotal">00:00</b></div>
           <div id="kitchenDishStages" class="kitchen-dish__stages"></div>

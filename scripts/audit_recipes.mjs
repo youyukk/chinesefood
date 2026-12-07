@@ -8,8 +8,18 @@ const hasFish = (recipe) => recipe.ingredients.some((i) => i.source === 'pond');
 const hasCrop = (recipe, crop) => recipe.ingredients.some((i) => i.source === 'field' && i.crop === crop);
 
 assert(RECIPES.length === 200, `菜谱数量应为 200，实际 ${RECIPES.length}`);
+const starLevels = new Set();
+const seasoningIds = new Set(['salt', 'soy', 'sugar', 'vinegar', 'wine', 'chili']);
 assert(new Set(RECIPES.map((r) => r.name)).size === RECIPES.length, '存在重名菜谱');
 for (const recipe of RECIPES) {
+  starLevels.add(recipe.stars);
+  assert(Number.isInteger(recipe.stars) && recipe.stars >= 1 && recipe.stars <= 5, `${recipe.name} 星级应为 1-5`);
+  assert(recipe.baseCoins === recipe.stars * 10, `${recipe.name} 底金应为星级×10`);
+  assert(Array.isArray(recipe.seasoningProfile) && recipe.seasoningProfile.length === 4, `${recipe.name} 应有 4 味标准调料`);
+  for (const seasoning of recipe.seasoningProfile) {
+    assert(seasoningIds.has(seasoning.id), `${recipe.name} 调料 id 无效：${seasoning.id}`);
+    assert(Number.isInteger(seasoning.standard) && seasoning.standard >= 0 && seasoning.standard <= 10, `${recipe.name} 调料标准值应为 0-10`);
+  }
   assert(recipe.scenes.some((s) => ['fish', 'farm', 'field'].includes(s)), `${recipe.name} 没有食材场景，会直接进厨房`);
   assert(nonPantry(recipe).length > 0, `${recipe.name} 没有可收集食材`);
   assert(!recipe.ingredients.some((i) => i.source === 'pantry' && i.name === 'seaweed'), `${recipe.name} 有无效食材`);
@@ -38,4 +48,5 @@ if (errors.length) {
   for (const error of errors) console.error(`- ${error}`);
   process.exit(1);
 }
-console.log(`菜谱审计通过：${RECIPES.length} 道菜，全部有食材场景；豆腐→大豆、面食/米饭→小麦/水稻、带肉/鱼/虾/蟹名称的核心食材检查通过。`);
+assert(starLevels.size === 5, `星级应覆盖 1-5，实际 ${[...starLevels].join(',')}`);
+console.log(`菜谱审计通过：${RECIPES.length} 道菜，星级覆盖 1-5，每道菜有 4 味调料标准值；豆腐→大豆、面食/米饭→小麦/水稻、带肉/鱼/虾/蟹名称的核心食材检查通过。`);

@@ -1000,14 +1000,16 @@ a:focus-visible {
 
 .difficulty i {
   display: block;
-  width: 6px;
-  height: 6px;
-  background: rgba(101, 103, 76, 0.17);
-  transform: rotate(45deg);
+  color: rgba(101, 103, 76, 0.22);
+  font-family: var(--serif);
+  font-size: 13px;
+  font-style: normal;
+  line-height: 1;
 }
 
 .difficulty i.is-on {
-  background: #ad8a4f;
+  color: #ad8a4f;
+  text-shadow: 0 0 7px rgba(173, 138, 79, 0.18);
 }
 
 .dish-plate {
@@ -4441,3 +4443,32 @@ a:focus-visible {
 
 /* 鱼塘与农场一致的 3D 手型鼠标 */
 body.fish-hand-active #game-canvas { cursor: none; }
+
+
+/* 玩家金币与完成菜数 */
+.player-wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #e8d2a5;
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: .06em;
+  white-space: nowrap;
+}
+.player-wallet i {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: 1px solid rgba(222, 183, 112, .6);
+  border-radius: 50%;
+  color: #f0d59e;
+  font-family: var(--serif);
+  font-size: 9px;
+  font-style: normal;
+}
+.player-wallet b { color: #f2d694; font-weight: 500; font-variant-numeric: tabular-nums; }
+.player-wallet em { color: rgba(232, 210, 165, .42); font-style: normal; }
+.player-wallet--kitchen { margin-right: 4px; color: rgba(242, 222, 184, .82); }
+.home-recipe-modal__stars { color: #ad8a4f; letter-spacing: .08em; }

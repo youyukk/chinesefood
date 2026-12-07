@@ -4,15 +4,10 @@ import { composedDishName, localizedSteps, ingredientLabel, unitLabel, seasoning
 import { t, locale, sceneLabel, localizeCuisine, localizeMethod } from '../i18n/index.js';
 import { dishImage, dishImageSrc, dishImageAlt } from '../data/dishArt.js';
 import { formatTime } from '../utils.js';
+import { baseCoinsForStars, recipeStars, starLabelText, starMarkup } from '../data/difficulty.js';
 
 const $ = (selector) => document.querySelector(selector);
 const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
-
-const difficultyMarkup = (level) => {
-  let out = '<span class="difficulty" aria-label="难度 ' + level + ' 星">';
-  for (let i = 1; i <= 3; i += 1) out += `<i class="${i <= level ? 'is-on' : ''}"></i>`;
-  return `${out}</span>`;
-};
 
 const unique = (items) => [...new Set(items)];
 
@@ -193,6 +188,7 @@ export class UI {
         </li>`;
     }).join('');
 
+    const stars = recipeStars(recipe);
     const seasonings = recipe.seasonings.map((item) => `<span>${seasoningLabel(item)}</span>`).join('');
     const steps = localizedSteps(recipe).map((step, index) => `
       <li><b>${String(index + 1).padStart(2, '0')}</b><p>${step}</p></li>
@@ -210,7 +206,8 @@ export class UI {
           <div class="brief-meta">
             <div class="brief-meta__item"><span>${t('cuisine')}</span><strong>${localizeCuisine(recipe.cuisine)}</strong></div>
             <div class="brief-meta__item"><span>${t('method')}</span><strong>${localizeMethod(recipe.cookingMethod)}</strong></div>
-            <div class="brief-meta__item"><span>${t('difficulty')}</span><strong>${difficultyMarkup(recipe.difficulty)}<em style="font-style:normal;margin-left:8px;font-size:11px;color:rgba(77,88,72,.5)">${locale() === 'zh' ? recipe.difficultyLabel : ''}</em></strong></div>
+            <div class="brief-meta__item"><span>${t('difficulty')}</span><strong>${starMarkup(stars)}<em style="font-style:normal;margin-left:8px;font-size:11px;color:rgba(77,88,72,.5)">${starLabelText(stars)}</em></strong></div>
+            <div class="brief-meta__item"><span>${t('baseCoins')}</span><strong>${baseCoinsForStars(stars)} ${t('coins')}</strong></div>
             <div class="brief-meta__item"><span>${t('timeLimit')}</span><strong>${formatTime(recipe.timeLimit)}</strong></div>
           </div>
         </div>

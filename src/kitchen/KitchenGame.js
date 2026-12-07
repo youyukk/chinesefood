@@ -11,6 +11,10 @@ import { getRecipeById } from '../data/recipes.js';
 import { composedDishName, ingredientLabel } from '../i18n/ingredients.js';
 import { dishImageSrc, dishImageAlt } from '../data/dishArt.js';
 import { t, locale } from '../i18n/index.js';
+import { baseCoinsForStars, recipeStars, starLabelText, starMarkup } from '../data/difficulty.js';
+import { DEFAULT_SEASONING_PROFILE, defaultSeasoningValues, getSeasoningProfile, seasoningName } from '../data/seasonings.js';
+import { evaluateSeasoning } from './seasoningScore.js';
+import { addDishRecord, initPlayerHud, loadPlayer, refreshPlayerHud } from '../player/profile.js';
 
 const POINTER_COARSE = window.matchMedia?.('(pointer: coarse)')?.matches;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -45,6 +49,9 @@ export class KitchenGame {
     this.cooking = false;
     this.cookStartedAt = 0;
     this.stageTotals = { wash: 0, mill: 0, cook: 0 };
+    this.seasoningProfile = DEFAULT_SEASONING_PROFILE;
+    this.seasoningValues = {};
+    this.lastScore = null;
     this.toastTimer = null;
     this.pointerStart = null;
     this.raycaster = new THREE.Raycaster();
@@ -76,6 +83,12 @@ export class KitchenGame {
       dishAgain: document.querySelector('#kitchenDishAgain'),
       sound: document.querySelector('#kitchenSound'),
       joystick: document.querySelector('#kitchenJoystick'),
+      seasoning: document.querySelector('#kitchenSeasoning'),
+      seasoningStars: document.querySelector('#kitchenSeasoningStars'),
+      seasoningRows: document.querySelector('#kitchenSeasoningRows'),
+      seasoningConfirm: document.querySelector('#kitchenSeasoningConfirm'),
+      seasoningBack: document.querySelector('#kitchenSeasoningBack'),
+      dishScore: document.querySelector('#kitchenDishScore'),
     };
 
     this.journey = loadJourney();
@@ -120,6 +133,7 @@ export class KitchenGame {
     this.renderIngredients();
     this.bind();
     mountJourneyHud('kitchen');
+    initPlayerHud();
     window.addEventListener('resize', () => this.world.resize());
     this.loop = this.loop.bind(this);
     this.frameId = requestAnimationFrame(this.loop);
@@ -292,6 +306,9 @@ export class KitchenGame {
       button.addEventListener('click', () => this.handleStation(button.dataset.station));
     }
     this.el.cookButton?.addEventListener('click', () => this.handleStation('stove'));
+    this.el.seasoningConfirm?.addEventListener('click', () => this.confirmSeasoning());
+    this.el.seasoningBack?.addEventListener('click', () => this.closeSeasoning());
+    this.el.seasoning?.querySelector('[data-seasoning-close]')?.addEventListener('click', () => this.closeSeasoning());
     window.addEventListener('keydown', (event) => {
       if (event.code === 'KeyM') this.toggleSound();
     });
@@ -374,6 +391,9 @@ export class KitchenGame {
     if (!keepStart) this.startAt = performance.now();
     this.el.process?.classList.remove('is-visible');
     this.el.dish?.classList.remove('is-visible');
+    if (this.el.dishScore) { this.el.dishScore.hidden = true; this.el.dishScore.innerHTML = ''; }
+    this.seasoningValues = {};
+    this.lastScore = null;
     this.updateIngredientUi();
     this.updateStep('先选小麦，送去磨粉机。西红柿和小葱放进水槽洗切。');
     this.updateTimer();
@@ -401,7 +421,7 @@ export class KitchenGame {
     if (this.state !== 'playing' || this.phase === 'done') return;
     if (this.phase === 'processing' || this.phase === 'cooking') return;
     if (station === 'stove') {
-      if (this.allReady()) this.startCooking();
+      if (this.allReady()) this.openSeasoning();
       else if (this.journeyMode) this.showToast(t('prepHint'), t('prepHint'), 'reach');
       else this.showToast('还差一味', '把小麦、西红柿、小葱都处理好，四样齐了才能下锅。', 'reach');
       return;
@@ -492,6 +512,8 @@ export class KitchenGame {
   }
 
   startCooking() {
+    this.el.seasoning?.classList.remove('is-visible');
+    this.el.seasoning?.setAttribute('aria-hidden', 'true');
     this.phase = 'cooking';
     this.cooking = true;
     this.selectedId = null;
@@ -541,6 +563,7 @@ export class KitchenGame {
         `;
       }
     }
+    this.applyDishScore(total);
     this.el.hud?.classList.remove('is-active');
     this.joystick.setEnabled(false);
     this.controls.setEnabled(false);
@@ -550,8 +573,142 @@ export class KitchenGame {
     }
   }
 
+  currentDishRecipe() {
+    if (this.journeyMode && this.journeyRecipe) return this.journeyRecipe;
+    return {
+      ...KITCHEN_RECIPE,
+      id: KITCHEN_RECIPE.id,
+      name: KITCHEN_RECIPE.name,
+      stars: KITCHEN_RECIPE.stars || 2,
+      baseCoins: KITCHEN_RECIPE.baseCoins || 20,
+      seasoningProfile: DEFAULT_SEASONING_PROFILE,
+    };
+  }
+
+  currentDishName() {
+    return this.journeyMode && this.journeyRecipe ? composedDishName(this.journeyRecipe) : KITCHEN_RECIPE.name;
+  }
+
+  openSeasoning() {
+    if (this.state !== 'playing' || !this.allReady() || this.phase === 'cooking' || this.phase === 'done') return;
+    const recipe = this.currentDishRecipe();
+    this.seasoningProfile = getSeasoningProfile(recipe);
+    if (!Object.keys(this.seasoningValues).length) {
+      this.seasoningValues = defaultSeasoningValues(this.seasoningProfile);
+    }
+    this.phase = 'seasoning';
+    this.controls.setEnabled(false);
+    this.joystick.setEnabled(false);
+    if (this.el.seasoningStars) {
+      const stars = recipeStars(recipe);
+      this.el.seasoningStars.innerHTML = `${starMarkup(stars)} <small>${starLabelText(stars)} · ${t('baseCoins')} ${baseCoinsForStars(stars)} ${t('coins')}</small>`;
+    }
+    const eyebrow = this.el.seasoning?.querySelector('#kitchenSeasoningEyebrow');
+    if (eyebrow) eyebrow.textContent = t('seasoningStage');
+    const heading = this.el.seasoning?.querySelector('h2');
+    if (heading) heading.textContent = this.currentDishName();
+    if (this.el.seasoningRows) {
+      this.el.seasoningRows.innerHTML = this.seasoningProfile.map((entry) => {
+        const value = this.seasoningValues[entry.id] ?? 5;
+        return `<label class="kitchen-seasoning__row" data-seasoning-row="${entry.id}">
+          <b>${seasoningName(entry.id)}</b>
+          <input type="range" min="0" max="10" step="1" value="${value}" aria-label="${seasoningName(entry.id)}" />
+          <output>${value} ${t('spoon')}</output>
+        </label>`;
+      }).join('');
+      for (const input of this.el.seasoningRows.querySelectorAll('input[type="range"]')) {
+        input.addEventListener('input', () => {
+          const row = input.closest('[data-seasoning-row]');
+          const id = row?.dataset.seasoningRow;
+          if (!id) return;
+          this.seasoningValues[id] = Number(input.value);
+          const output = row.querySelector('output');
+          if (output) output.textContent = `${input.value} ${t('spoon')}`;
+        });
+      }
+    }
+    const hint = this.el.seasoning?.querySelector('.kitchen-seasoning__hint');
+    if (hint) hint.textContent = t('seasoningHint');
+    const back = this.el.seasoning?.querySelector('#kitchenSeasoningBack');
+    if (back) back.textContent = t('seasoningBack');
+    const confirmText = this.el.seasoning?.querySelector('#kitchenSeasoningConfirm .brush-button__text');
+    if (confirmText) confirmText.textContent = t('seasoningConfirm');
+    this.el.seasoning?.classList.add('is-visible');
+    this.el.seasoning?.setAttribute('aria-hidden', 'false');
+    if (this.audioStarted && this.audio.enabled) {
+      const now = this.audio.now();
+      this.audio.note(440, now, 0.12, 0.008, 'sine');
+    }
+  }
+
+  closeSeasoning() {
+    if (this.phase !== 'seasoning') return;
+    this.phase = 'prep';
+    this.el.seasoning?.classList.remove('is-visible');
+    this.el.seasoning?.setAttribute('aria-hidden', 'true');
+    this.controls.setEnabled(true);
+    this.joystick.setEnabled(this.mobile);
+    this.updateStep(t('prepHint'));
+  }
+
+  confirmSeasoning() {
+    if (this.phase !== 'seasoning') return;
+    this.startCooking();
+  }
+
+  applyDishScore(total) {
+    const recipe = this.currentDishRecipe();
+    const stars = recipeStars(recipe);
+    const score = evaluateSeasoning({ recipe, stars, additions: this.seasoningValues });
+    this.lastScore = score;
+    const dishName = this.currentDishName();
+    const record = addDishRecord({
+      recipeId: recipe.id,
+      dishName,
+      stars,
+      baseCoins: score.baseCoins,
+      satisfaction: score.satisfaction,
+      coins: score.coins,
+      refused: score.refused,
+      accuracy: score.accuracy,
+      seasonings: score.details.map((detail) => ({
+        id: detail.id,
+        target: detail.target,
+        added: detail.added,
+        tone: detail.tone,
+      })),
+      cookSeconds: Math.round(total),
+    });
+    refreshPlayerHud();
+    if (!this.el.dishScore) return;
+    const comment = score.comment === 'perfect' ? t('customerCommentPerfect')
+      : score.comment === 'great' ? t('customerCommentGreat')
+        : score.comment === 'good' ? t('customerCommentGood')
+          : score.comment === 'okay' ? t('customerCommentOkay')
+            : score.comment === 'poor' ? t('customerCommentPoor') : t('customerCommentRefused');
+    const details = score.details.map((detail) => {
+      const tone = detail.tone === 'exact' ? t('seasoningExact') : detail.tone === 'light' ? t('seasoningLight') : t('seasoningHeavy');
+      return `<span>${seasoningName(detail.id)} <i>${t('seasoningStandard')} ${detail.target}</i> / <b>${detail.added}</b> · ${tone}</span>`;
+    }).join('');
+    this.el.dishScore.hidden = false;
+    this.el.dishScore.innerHTML = `
+      <div class="kitchen-dish__score-stars">${starMarkup(stars)}<small>${starLabelText(stars)} · ${t('baseCoins')} ${score.baseCoins} ${t('coins')}</small></div>
+      <div class="kitchen-dish__judge"><span>${t('customerScore')}</span><b>${score.satisfaction.toFixed(1)}</b><small>${t('scoreOutOf')}</small></div>
+      <p class="kitchen-dish__score-comment">${comment}</p>
+      <div class="kitchen-dish__reward">${score.refused
+        ? `<span>${t('refusedCoins')}</span>`
+        : `<span>${t('coinsEarned')}</span><b>+${score.coins}</b><small>${t('coins')}</small>`}</div>
+      <p class="kitchen-dish__wallet">${t('rewardBreakdown')} · ${t('totalCoins')} ${record.player.coins} · ${t('dishesDone')} ${record.player.records.length}</p>
+      <div class="kitchen-dish__seasoning-review">${details}</div>`;
+  }
+
   resetDish() {
     this.el.dish?.classList.remove('is-visible');
+    if (this.el.dishScore) { this.el.dishScore.hidden = true; this.el.dishScore.innerHTML = ''; }
+    this.el.seasoning?.classList.remove('is-visible');
+    this.el.seasoning?.setAttribute('aria-hidden', 'true');
+    this.seasoningValues = {};
+    this.lastScore = null;
     this.el.hud?.classList.add('is-active');
     this.state = 'playing';
     this.phase = 'prep';

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from pathlib import Path
+import hashlib
 cuisines = {
 "川菜": ["麻婆豆腐","回锅肉","宫保鸡丁","水煮鱼","水煮牛肉","夫妻肺片","鱼香肉丝","辣子鸡","口水鸡","蒜泥白肉","酸菜鱼","毛血旺","干煸四季豆","灯影牛肉","陈皮兔丁","泡椒凤爪","豆瓣鲫鱼","香辣蟹","麻辣香锅","开水白菜","甜皮鸭","冷吃兔","干锅肥肠","樟茶鸭"],
 "鲁菜": ["葱烧海参","九转大肠","糖醋鲤鱼","德州扒鸡","扒肘子","油焖大虾","糟熘鱼片","四喜丸子","把子肉","奶汤蒲菜","锅塌豆腐","爆炒腰花","芫爆肚丝","清蒸加吉鱼","醋椒鱼","红烧大虾","黄焖鸡块","山东酥肉","油爆双脆","芙蓉鸡片","三不粘","蜜汁山药","布袋鸡","糖醋里脊"],
@@ -178,6 +179,37 @@ def ingredient(src,id,amount=1,unit='份'):
     if src=='farm': name=FARM_ZH[id]; return f"{{ key: '{key}', name: '{name}', amount: {amount}, unit: '{unit}', source: 'farm', animal: '{id}' }}"
     if src=='field': name=CROP_ZH[id]; return f"{{ key: '{key}', name: '{name}', amount: {amount}, unit: '{unit}', source: 'field', crop: '{id}' }}"
     return f"{{ key: '{key}', name: '{name}', amount: {amount}, unit: '{unit}', source: 'pantry' }}"
+SEASONING_ZH = {
+    'salt': '盐', 'soy': '生抽', 'sugar': '白糖',
+    'vinegar': '香醋', 'wine': '料酒', 'chili': '辣椒',
+}
+SEASONING_RANGE = {
+    'salt': 5, 'soy': 6, 'sugar': 4, 'vinegar': 4, 'wine': 4, 'chili': 5,
+}
+
+def make_seasoning_profile(name, cuisine, method, idx, has_protein):
+    """每道菜 4 味调料的标准投量，值域 1-8，供厨房阶段自由添加。"""
+    seed = int(hashlib.md5(f'{name}|{idx}'.encode('utf-8')).hexdigest()[:8], 16)
+    spicy = cuisine in ('川菜', '湘菜') or any(k in name for k in ('辣', '椒', '麻', '剁椒', '泡椒'))
+    sweet = cuisine in ('粤菜', '苏菜', '浙菜', '徽菜') or any(k in name for k in ('糖', '甜', '蜜', '咕噜', '叉烧', '拔丝'))
+    braise = any(k in name for k in ('烧', '炖', '焖', '卤', '烤', '煲', '醉', '糟')) or method in ('炖', '焖', '烤', '卤', '蒸')
+    third = 'chili' if spicy else ('sugar' if sweet else 'vinegar')
+    fourth = 'wine' if (has_protein or braise) else ('sugar' if third != 'sugar' else 'vinegar')
+    ids = ['salt', 'soy', third]
+    if fourth not in ids:
+        ids.append(fourth)
+    else:
+        for candidate in ('sugar', 'vinegar', 'wine', 'chili'):
+            if candidate not in ids:
+                ids.append(candidate)
+                break
+    profile = []
+    for i, sid in enumerate(ids[:4]):
+        span = SEASONING_RANGE[sid]
+        amount = 2 + ((seed >> (i * 5)) % span)
+        profile.append((sid, amount))
+    return profile
+
 lines=[]
 lines.append("// 200 道菜的完整菜谱表：八大菜系各 24 道 + 8 道网红菜。")
 lines.append("// 每道菜的主料只来自鱼塘/农场/田畴/常备调料，供跨场景寻味系统判断路径。")
@@ -224,6 +256,7 @@ for cuisine, dishes in cuisines.items():
             crop = crop_list[0]
         for crop_id in crop_list:
             ings.append(ingredient('field',crop_id,1,'份'))
+        core_count = sum(1 for item in ings if "source: 'pantry'" not in item)
         # pantry seasonings (not required scene)
         pantry = ['ginger','scallion','garlic','soy-sauce','cooking-wine','sugar','vinegar','chili','starch','sesame-oil']
         chosen = pantry[idx%3:idx%3+2]
@@ -253,8 +286,15 @@ for cuisine, dishes in cuisines.items():
         steps=[f"将{mainlabel}{('和'+croplabel) if croplabel and croplabel!=mainlabel else ''}治净、切配，调料备好。", f"热锅下油，按{method}的火候把主料烹至断生。", "调味收汁，起锅装盘，趁热上桌。"]
         plating=f"{cuisine}一席，{name}刚好。"
         difficulty=1 if idx%5==0 else (3 if idx%7==0 else 2)
-        diffLabel=['小鲜','家常','宴客'][difficulty-1]
         timeLimit=75 + (idx%5)*12
+        complexity = (1 if core_count >= 4 else 0) + (1 if timeLimit >= 111 else 0) + (1 if method in ('炖','焖','烤','卤','蒸') else 0)
+        stars = max(1, min(5, difficulty + complexity))
+        if difficulty == 3 and complexity >= 1:
+            stars = min(5, stars + 1)
+        starLabel = ['小鲜','家常','讲究','宴客','珍馐'][stars-1]
+        baseCoins = stars * 10
+        seasoningProfile = make_seasoning_profile(name, cuisine, method, idx, bool(m))
+        seasoningNames = [SEASONING_ZH[sid] for sid, _ in seasoningProfile]
         lines.append("  {")
         lines.append(f"    id: 'recipe-{idx:03d}-{m or crop or 'veg'}',")
         lines.append(f"    name: {name!r},")
@@ -262,7 +302,10 @@ for cuisine, dishes in cuisines.items():
         lines.append(f"    cuisine: {cuisine!r},")
         lines.append(f"    cookingMethod: {method!r},")
         lines.append(f"    difficulty: {difficulty},")
-        lines.append(f"    difficultyLabel: {diffLabel!r},")
+        lines.append(f"    difficultyLabel: {starLabel!r},")
+        lines.append(f"    stars: {stars},")
+        lines.append(f"    starLabel: {starLabel!r},")
+        lines.append(f"    baseCoins: {baseCoins},")
         lines.append(f"    timeLimit: {timeLimit},")
         lines.append(f"    story: {story!r},")
         lines.append(f"    mainKey: {mainarg},")
@@ -272,7 +315,11 @@ for cuisine, dishes in cuisines.items():
         for ing in uniq:
             lines.append(f"      {ing},")
         lines.append("    ],")
-        lines.append(f"    seasonings: ['生抽', '盐', '食用油'],")
+        lines.append(f"    seasonings: {seasoningNames!r},")
+        lines.append("    seasoningProfile: [")
+        for sid, amount in seasoningProfile:
+            lines.append(f"      {{ id: '{sid}', standard: {amount} }},")
+        lines.append("    ],")
         lines.append("    steps: [")
         for st in steps: lines.append(f"      {st!r},")
         lines.append("    ],")

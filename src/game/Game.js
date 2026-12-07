@@ -11,6 +11,8 @@ import { dishImage } from '../data/dishArt.js';
 import { t, sceneLabel, localizeCuisine, locale, LOCALES, setLocale } from '../i18n/index.js';
 import { LAYOUT, isInPond } from '../world/layout.js';
 import { FarmHand } from '../farm/FarmHand.js';
+import { baseCoinsForStars, recipeStars, starLabelText } from '../data/difficulty.js';
+import { initPlayerHud } from '../player/profile.js';
 import { VirtualJoystick } from './VirtualJoystick.js';
 import { clamp } from '../utils.js';
 
@@ -74,6 +76,7 @@ export class Game {
     this.ui.syncSound(false);
     this.ui.setLoadingProgress(16);
     this.renderLandingRecommend();
+    initPlayerHud();
     this.renderHomeRecipeModal();
 
     this.audio = new AudioEngine();
@@ -195,11 +198,13 @@ export class Game {
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     const path = buildPath(recipe).map((scene) => sceneLabel(scene)).join(' → ');
+    const stars = recipeStars(recipe);
+    const starText = '★'.repeat(stars) + '☆'.repeat(5 - stars);
     modal.innerHTML = `<div class="home-recipe-modal__scrim"></div>
       <article class="home-recipe-modal__card">
         <p class="home-recipe-modal__kicker">${t('yourDish')}</p>
         <div class="home-recipe-modal__art">${dishImage(recipe, 'home-recipe-modal__image')}</div>
-        <p class="home-recipe-modal__meta">${localizeCuisine(recipe.cuisine)} · ${path}</p>
+        <p class="home-recipe-modal__meta">${localizeCuisine(recipe.cuisine)} · ${path} · <span class="home-recipe-modal__stars">${starText}</span> ${starLabelText(stars)} · ${baseCoinsForStars(stars)} ${t('coins')}</p>
         <h1>${composedDishName(recipe)}</h1>
         <p class="home-recipe-modal__hint">${t('homeHint')}</p>
         <label class="home-recipe-modal__lang"><span>${t('language')}</span><select>${LOCALES.map((item) => `<option value="${item.id}" ${item.id === locale() ? 'selected' : ''}>${item.label}</option>`).join('')}</select></label>
@@ -257,6 +262,8 @@ export class Game {
       const forced = this.forcedRecipeId ? getRecipeById(this.forcedRecipeId) : null;
       const recipe = forced || pendingRecipe();
       const path = buildPath(recipe).map((scene) => sceneLabel(scene)).join(' → ');
+    const stars = recipeStars(recipe);
+    const starText = '★'.repeat(stars) + '☆'.repeat(5 - stars);
       const reroll = forced ? '' : `<button type="button">${t('reroll')}</button>`;
       box.innerHTML = `${dishImage(recipe, 'landing-recommend__image')}<span class="landing-recommend__kicker">${t('randomRecipe')}</span>
         <strong>${composedDishName(recipe)}</strong>
