@@ -3,7 +3,7 @@
 export const PAYMENT = {
   productName: 'Chinese Food / 寻味山河',
   priceUsd: 10,
-  freeDishLimit: 15,
+  freeDishLimit: 2,
   totalDishes: 200,
   // Creem Payment Link，例如 https://www.creem.io/payment/prod_xxx
   checkoutUrl: '',

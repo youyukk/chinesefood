@@ -701,7 +701,7 @@ export class KitchenGame {
       <div class="kitchen-dish__score-stars">${starMarkup(stars)}<small>${starLabelText(stars)} · ${t('baseCoins')} ${score.baseCoins} ${t('coins')}</small></div>
       <div class="kitchen-dish__judge"><span>${t('customerScore')}</span><b>${score.satisfaction.toFixed(1)}</b><small>${t('scoreOutOf')}</small></div>
       <p class="kitchen-dish__score-comment">${comment}</p>
-      <div class="kitchen-dish__reward">${score.refused
+      <div class="kitchen-dish__reward${score.refused ? ' is-refused' : ''}">${score.refused
         ? `<span>${t('refusedCoins')}</span>`
         : `<span>${t('coinsEarned')}</span><b>+${score.coins}</b><small>${t('coins')}</small>`}</div>
       <p class="kitchen-dish__wallet">${t('rewardBreakdown')} · ${t('totalCoins')} ${record.player.coins} · ${t('dishesDone')} ${record.player.records.length}</p>

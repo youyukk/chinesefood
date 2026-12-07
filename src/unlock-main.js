@@ -68,7 +68,7 @@ async function checkStatus() {
   if (completedDishes() >= PAYMENT.freeDishLimit) {
     setStatus('Free trial complete. Secure checkout is ready to connect; the Creem payment link is pending configuration.', 'warn');
   } else {
-    setStatus('Complete 15 free dishes, then unlock all 200 with one payment.');
+    setStatus(`Complete ${PAYMENT.freeDishLimit} free dishes, then unlock all 200 with one payment.`);
   }
 }
 
