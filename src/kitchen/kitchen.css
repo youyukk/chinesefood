@@ -1207,3 +1207,17 @@
   .kitchen-seasoning__row { grid-template-columns: 58px minmax(0, 1fr) 45px; gap: 8px; }
   .kitchen-dish__score { margin-top: 12px; padding: 11px 8px; }
 }
+
+.kitchen-dish__unlock {
+  display: inline-block;
+  margin-top: 8px;
+  color: #8a5b2a;
+  font-family: var(--serif);
+  font-size: 11px;
+  letter-spacing: .05em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kitchen-dish__unlock-note { margin: 8px 0 0; color: #7b8772; font-size: 9px; letter-spacing: .08em; }
+
+.kitchen-dish__unlock { display:block; }

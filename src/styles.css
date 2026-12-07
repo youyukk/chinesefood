@@ -4472,3 +4472,26 @@ body.fish-hand-active #game-canvas { cursor: none; }
 .player-wallet em { color: rgba(232, 210, 165, .42); font-style: normal; }
 .player-wallet--kitchen { margin-right: 4px; color: rgba(242, 222, 184, .82); }
 .home-recipe-modal__stars { color: #ad8a4f; letter-spacing: .08em; }
+
+/* 玩法页脚/场景菜单里的法务与支持入口 */
+.legal-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px 11px;
+  margin-top: 6px;
+  font-family: var(--sans);
+  font-size: 9px;
+  letter-spacing: .04em;
+}
+.legal-links a { color: inherit; opacity: .62; text-decoration: none; }
+.legal-links a:hover { opacity: 1; text-decoration: underline; text-underline-offset: 2px; }
+.scene-menu__legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(220, 190, 133, .18);
+  font-size: 9px;
+}
+.scene-menu__legal a { padding: 2px 0; }

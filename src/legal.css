@@ -1,0 +1,201 @@
+:root {
+  --legal-paper: #f2ead8;
+  --legal-ink: #29362d;
+  --legal-muted: #6d7665;
+  --legal-gold: #936528;
+  --legal-line: rgba(74, 91, 66, .22);
+}
+* { box-sizing: border-box; }
+html { background: #101a15; }
+body.legal-page {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--legal-ink);
+  background:
+    radial-gradient(circle at 18% 8%, rgba(184, 151, 92, .2), transparent 32%),
+    linear-gradient(145deg, #f8f2e4, var(--legal-paper));
+  font-family: "Noto Serif SC", "Songti SC", Georgia, serif;
+  line-height: 1.75;
+}
+.legal-skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 20;
+  padding: 8px 12px;
+  color: #fff;
+  background: #29362d;
+}
+.legal-skip:focus { top: 12px; }
+.legal-shell { width: min(920px, calc(100% - 40px)); margin: 0 auto; }
+.legal-header {
+  border-bottom: 1px solid var(--legal-line);
+  background: rgba(247, 240, 226, .8);
+  backdrop-filter: blur(12px);
+}
+.legal-header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 0;
+}
+.legal-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--legal-ink);
+  text-decoration: none;
+  font-size: 17px;
+  letter-spacing: .12em;
+  white-space: nowrap;
+}
+.legal-brand b {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--legal-gold);
+  border-radius: 50%;
+  color: var(--legal-gold);
+  font-weight: 400;
+}
+.legal-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 16px;
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 10px;
+  letter-spacing: .05em;
+}
+.legal-nav a { color: var(--legal-muted); text-decoration: none; }
+.legal-nav a:hover, .legal-nav a[aria-current="page"] { color: var(--legal-gold); }
+.legal-main { padding: 54px 0 40px; }
+.legal-kicker {
+  margin: 0 0 12px;
+  color: var(--legal-gold);
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 9px;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+.legal-main h1 {
+  margin: 0 0 8px;
+  color: #2b3d31;
+  font-size: clamp(30px, 5vw, 48px);
+  font-weight: 400;
+  letter-spacing: .08em;
+  line-height: 1.2;
+}
+.legal-updated {
+  margin: 0 0 30px;
+  color: var(--legal-muted);
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 10px;
+  letter-spacing: .05em;
+}
+.legal-card, .legal-main section {
+  margin: 22px 0;
+  padding: 22px 26px;
+  border: 1px solid var(--legal-line);
+  background: rgba(255, 252, 244, .58);
+}
+.legal-main h2 {
+  margin: 0 0 10px;
+  color: #384a3b;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: .08em;
+}
+.legal-main h3 { margin: 18px 0 6px; font-size: 13px; font-weight: 500; }
+.legal-main p, .legal-main li { color: #4d594d; font-size: 13px; }
+.legal-main ul { padding-left: 1.2em; }
+.legal-main a { color: var(--legal-gold); }
+.legal-main .legal-note {
+  padding: 12px 15px;
+  border-left: 2px solid var(--legal-gold);
+  background: rgba(192, 156, 95, .1);
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 11px;
+}
+.legal-main table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 12px; }
+.legal-main th, .legal-main td { padding: 9px 10px; border-bottom: 1px solid var(--legal-line); text-align: left; vertical-align: top; }
+.legal-main th { color: var(--legal-muted); font-weight: 500; }
+.legal-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.legal-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 10px 20px;
+  border: 1px solid #2c4535;
+  color: #fff8e8;
+  background: #2c4535;
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 11px;
+  letter-spacing: .08em;
+  text-decoration: none;
+  cursor: pointer;
+}
+.legal-button:hover { background: #3d5b45; }
+.legal-button:disabled { cursor: not-allowed; opacity: .45; }
+.legal-button--quiet { color: var(--legal-ink); background: transparent; border-color: var(--legal-line); }
+.legal-footer {
+  margin-top: 34px;
+  padding: 20px 0 34px;
+  border-top: 1px solid var(--legal-line);
+  color: var(--legal-muted);
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 9px;
+  line-height: 1.8;
+}
+.legal-footer a { color: var(--legal-muted); }
+.legal-price {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 8px 0;
+}
+.legal-price strong { color: var(--legal-gold); font-size: 42px; font-weight: 400; }
+.legal-price span { color: var(--legal-muted); font-family: "Noto Sans SC", sans-serif; font-size: 10px; }
+.legal-status {
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--legal-line);
+  color: var(--legal-muted);
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 11px;
+}
+.legal-status.is-good { border-color: rgba(69, 114, 76, .35); color: #3c6647; }
+.legal-status.is-warn { border-color: rgba(154, 96, 45, .38); color: #895327; }
+.legal-game-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 18px 0 0;
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 10px;
+}
+.legal-game-links a { color: #7c5c34; }
+/* Links inside the game's existing footers and scene menu */
+.legal-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 9px;
+  letter-spacing: .04em;
+}
+.legal-links a { color: inherit; opacity: .72; text-decoration: none; }
+.legal-links a:hover { opacity: 1; text-decoration: underline; text-underline-offset: 2px; }
+.scene-menu__legal { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(220,190,133,.18); display: flex; flex-wrap: wrap; gap: 8px; font-size: 9px; }
+.scene-menu__legal a { padding: 2px 0; }
+@media (max-width: 640px) {
+  .legal-shell { width: min(100% - 28px, 920px); }
+  .legal-header__inner { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .legal-nav { justify-content: flex-start; }
+  .legal-main { padding-top: 34px; }
+  .legal-card, .legal-main section { padding: 18px; }
+  .legal-main p, .legal-main li { font-size: 12px; }
+}

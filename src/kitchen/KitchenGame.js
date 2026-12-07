@@ -15,6 +15,8 @@ import { baseCoinsForStars, recipeStars, starLabelText, starMarkup } from '../da
 import { DEFAULT_SEASONING_PROFILE, defaultSeasoningValues, getSeasoningProfile, seasoningName } from '../data/seasonings.js';
 import { evaluateSeasoning } from './seasoningScore.js';
 import { addDishRecord, initPlayerHud, loadPlayer, refreshPlayerHud } from '../player/profile.js';
+import { isUnlocked, needsUnlock, unlockPageUrl } from '../payment/entitlement.js';
+import { PAYMENT } from '../payment/config.js';
 
 const POINTER_COARSE = window.matchMedia?.('(pointer: coarse)')?.matches;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -351,6 +353,10 @@ export class KitchenGame {
 
   async begin() {
     if (this.state === 'playing') return;
+    if (needsUnlock()) {
+      window.location.href = unlockPageUrl();
+      return;
+    }
     this.el.intro?.classList.add('is-hidden');
     this.state = 'playing';
     this.phase = 'prep';
@@ -699,7 +705,8 @@ export class KitchenGame {
         ? `<span>${t('refusedCoins')}</span>`
         : `<span>${t('coinsEarned')}</span><b>+${score.coins}</b><small>${t('coins')}</small>`}</div>
       <p class="kitchen-dish__wallet">${t('rewardBreakdown')} · ${t('totalCoins')} ${record.player.coins} · ${t('dishesDone')} ${record.player.records.length}</p>
-      <div class="kitchen-dish__seasoning-review">${details}</div>`;
+      <div class="kitchen-dish__seasoning-review">${details}</div>
+      ${needsUnlock() ? `<a class="kitchen-dish__unlock" href="${unlockPageUrl()}">${t('freeTrialEnded')} · ${t('unlockPrice')} ${t('unlockAll')} →</a>` : isUnlocked() ? `<p class="kitchen-dish__unlock-note">${t('unlockedAll')}</p>` : ''}`;
   }
 
   resetDish() {
