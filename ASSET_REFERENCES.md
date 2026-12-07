@@ -122,3 +122,8 @@ CC BY 4.0 要求在使用处保留作者与许可信息。若后续继续增加�
 ## 性能保护（v0.11.8）
 
 新增 `src/world/quality.js` 运行时画质探测，不新增外部资源。低画质使用 256×128 程序化鱼皮、降低鱼体网格、关闭实时阴影/MSAA，并限制同屏鱼数与帧率；高画质保留 512×256 鱼皮与 1024 阴影。
+
+
+## 难度、调味评分与玩家记录（v0.12.0）
+
+新增 `src/data/difficulty.js`、`src/data/seasonings.js`、`src/kitchen/seasoningScore.js` 与 `src/player/profile.js`。全部为程序化逻辑和本地数据，不新增外部美术资产；浏览器指纹只在本机生成哈希，不上传。
