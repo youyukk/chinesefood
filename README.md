@@ -113,6 +113,32 @@ npm run preview
 
 
 
+
+## 支付门槛与 Creem 合规（v0.13.0）
+
+- 前 **15 道完成的菜** 免费；第 16 道开始需要 **USD $10 一次性** Full Menu Unlock。
+- 首页、出菜结果和直接进入厨房都会检查解锁状态；达到 15 道后跳转到 `unlock.html`。
+- 价格页、解锁页、隐私政策、服务条款、退款政策、可接受使用政策、支持页都已加入：
+  - `pricing.html`
+  - `unlock.html`
+  - `privacy.html`
+  - `terms.html`
+  - `refund.html`
+  - `acceptable-use.html`
+  - `support.html`
+- 首页、四个场景的页脚和场景菜单都放入了法务/支持入口，不占用 HUD 操作区。
+- 支付采用 **Creem Checkout + 后端校验** 的安全结构：前端不信任 `?paid=1`；当前 `src/payment/config.js` 中 checkout URL / entitlement endpoint 留空，等 Creem 审核通过后填写。
+- `CREEM_INTEGRATION.md` 包含回调、后端接口、合规回复草稿和必须替换的占位项。
+
+
+| 解锁页 | 价格页 | 可接受使用政策 |
+| --- | --- | --- |
+| ![解锁页](screenshots/49-unlock-page.png) | ![价格页](screenshots/51-pricing.png) | ![可接受使用政策](screenshots/50-acceptable-use.png) |
+
+### 关于 Creem 的 AI 条款
+
+当前产品没有 AI 图像/视频生成、prompt 或用户上传生成端点，因此 Creem 的 AI Content Moderation API 没有可接入的生成接口。`acceptable-use.html` 已明确当前无 AI 生成功能、禁止 NSFW，并承诺未来若增加生成式 AI 会在上线前接入 Moderation API。不要向 Creem 虚报已集成。
+
 ## 难度、调味评分、金币与玩家记录（v0.12.0）
 
 ### 五级难度与金币底金
@@ -504,14 +530,14 @@ chinesefood/
 - GitHub：`git@github.com:youyukk/chinesefood.git`
 - 主分支：`master`
 - 版本记录：[CHANGELOG.md](CHANGELOG.md)
-- 已打标签：`v0.1.0`、`v0.2.0`、`v0.3.0`、`v0.4.0`、`v0.5.0`、`v0.6.0`、`v0.7.0`、`v0.8.0`、`v0.8.1`、`v0.8.2`、`v0.9.0`、`v0.9.1`、`v0.9.2`、`v0.10.0`、`v0.10.1`、`v0.10.2`、`v0.11.0`、`v0.11.1`、`v0.11.2`、`v0.11.3`、`v0.11.4`、`v0.11.5`、`v0.11.6`、`v0.11.7`、`v0.11.8`、`v0.12.0`
+- 已打标签：`v0.1.0`、`v0.2.0`、`v0.3.0`、`v0.4.0`、`v0.5.0`、`v0.6.0`、`v0.7.0`、`v0.8.0`、`v0.8.1`、`v0.8.2`、`v0.9.0`、`v0.9.1`、`v0.9.2`、`v0.10.0`、`v0.10.1`、`v0.10.2`、`v0.11.0`、`v0.11.1`、`v0.11.2`、`v0.11.3`、`v0.11.4`、`v0.11.5`、`v0.11.6`、`v0.11.7`、`v0.11.8`、`v0.12.0`、`v0.13.0`
 - 回滚示例：
 
 ```bash
 git tag --list
 git checkout v0.6.0
 # 或只查看某版本
-git show v0.12.0 --stat
+git show v0.13.0 --stat
 ```
 
 ## Demo 边界与下一步

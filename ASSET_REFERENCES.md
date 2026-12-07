@@ -127,3 +127,8 @@ CC BY 4.0 要求在使用处保留作者与许可信息。若后续继续增加�
 ## 难度、调味评分与玩家记录（v0.12.0）
 
 新增 `src/data/difficulty.js`、`src/data/seasonings.js`、`src/kitchen/seasoningScore.js` 与 `src/player/profile.js`。全部为程序化逻辑和本地数据，不新增外部美术资产；浏览器指纹只在本机生成哈希，不上传。
+
+
+## 支付与法务页面（v0.13.0）
+
+新增 `unlock.html`、`pricing.html`、`privacy.html`、`terms.html`、`refund.html`、`acceptable-use.html`、`support.html` 与 `src/payment/`。没有新增外部美术资源；支付配置和 Creem 回调端点见 `src/payment/config.js` 与 `CREEM_INTEGRATION.md`。
