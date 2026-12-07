@@ -15,7 +15,7 @@
 
 ## 部署
 
-Ubuntu 26 + Nginx 静态部署见 [deploy/DEPLOY.md](deploy/DEPLOY.md)，Nginx 示例配置在 [deploy/nginx.conf](deploy/nginx.conf)。
+Ubuntu 26 + Nginx 静态部署见 [deploy/DEPLOY.md](deploy/DEPLOY.md)；已补充 public 仓库 git clone / pull 构建流程，Nginx 示例配置在 [deploy/nginx.conf](deploy/nginx.conf)。
 
 ```bash
 npm ci

@@ -1,5 +1,80 @@
 # Ubuntu 26 + Nginx 静态部署
 
+
+## Git 拉取式部署（Public Repository）
+
+> 重要：`dist/` 已加入 `.gitignore`，所以 **git clone 后不能直接把 Nginx root 指向仓库根目录**。必须在服务器上构建，然后把 `dist/` 发布到 `/var/www/chinesefood`。
+
+### 安装 Git、Node 和 Nginx
+
+```bash
+sudo apt update
+sudo apt install -y git nginx
+sudo systemctl enable --now nginx
+
+# 推荐 Node 22 LTS；Vite 5 需要 Node 18+
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs
+node -v
+npm -v
+```
+
+### Clone / Pull
+
+```bash
+sudo mkdir -p /opt/chinesefood
+sudo chown -R "$USER":"$USER" /opt/chinesefood
+git clone https://github.com/youyukk/chinesefood.git /opt/chinesefood
+cd /opt/chinesefood
+
+npm ci
+npm run build
+```
+
+后续更新：
+
+```bash
+cd /opt/chinesefood
+git pull --ff-only
+npm ci
+npm run build
+sudo rsync -a --delete dist/ /var/www/chinesefood/
+sudo chown -R www-data:www-data /var/www/chinesefood
+sudo find /var/www/chinesefood -type d -exec chmod 755 {} \;
+sudo find /var/www/chinesefood -type f -exec chmod 644 {} \;
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+首次发布：
+
+```bash
+sudo mkdir -p /var/www/chinesefood
+sudo rsync -a --delete /opt/chinesefood/dist/ /var/www/chinesefood/
+sudo chown -R www-data:www-data /var/www/chinesefood
+```
+
+### Nginx root
+
+`deploy/nginx.conf` 默认：
+
+```nginx
+root /var/www/chinesefood;
+```
+
+不要写成：
+
+```nginx
+root /opt/chinesefood;   # 会暴露源码；dist 也不在这里
+```
+
+### Public 仓库安全
+
+- 不要把 Creem secret、支付 API key、服务器密码或 `.env` 提交到仓库。
+- `src/payment/config.js` 里只能放公开的 checkout URL / entitlement endpoint，不能放 secret。
+- 如果仓库是 public，Nginx 也绝不要把 `.git` 目录暴露为静态目录。
+- 支持邮箱和法务主体替换后，提交到仓库再 `git pull`，避免服务器上产生无法追踪的本地修改。
+
 ## 0. 先确认三件事
 
 1. **支持邮箱**：把 `support@your-domain.com` 换成真实邮箱。
